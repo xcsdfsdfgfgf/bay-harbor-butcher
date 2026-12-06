@@ -319,6 +319,7 @@ func run() -> void:
 	await shot("map2")
 	await press("map")
 	# концовка
+	Game.set_flag("ray_broke"); Game.set_flag("rita_alibi"); Game.set_flag("lost_doakes")
 	Game.request_ending("clean")
 	await wait(2.0)
 	await shot("ending")

@@ -435,6 +435,13 @@ func run() -> void:
 	rk.power = 0.95; rk.cleaver_hit()
 	check(rk.cut_i == 5, "расчленение: тесак на максимуме")
 	rk.queue_free()
+	# --- концовки: море вернуло, эпилог
+	Game.new_game(1)
+	Game.set_flag("bag_surfaced"); Game.set_flag("fisher_saw"); Game.set_flag("ray_broke"); Game.set_flag("rita_alibi")
+	check(Game.final_ending() == "sea", "концовка: море вернуло")
+	check(Game.epilogue().size() >= 4, "эпилог: строки по флагам")
+	Game.new_game(1)
+	check(Game.final_ending() == "clean", "концовка: чистая по умолчанию")
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

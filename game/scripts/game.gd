@@ -6,7 +6,7 @@ signal mono_requested(text: String, who: String)
 signal toast_requested(text: String)
 signal ending_requested(id: String)
 
-const VERSION := "v1.20"
+const VERSION := "v1.21"
 const DAY_NAMES := ["", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
 const DAY_SHORT := ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
 const MIN_PER_SEC := 1.2
@@ -266,6 +266,8 @@ func learn_schedule(mode: String) -> void:
 func final_ending() -> String:
 	if code_marks < 3:
 		return "harry"
+	if has("bag_surfaced") and (has("fisher_saw") or suspicion >= 40):
+		return "sea"
 	var heavy := 0
 	for t in traces:
 		if int(t.sev) >= 3: heavy += 1
@@ -273,6 +275,22 @@ func final_ending() -> String:
 	if suspicion >= 50 or heavy >= 2 or traces.size() >= limit:
 		return "dirty"
 	return "clean"
+
+func epilogue() -> Array:
+	## короткие строки «что было потом» — по флагам недели
+	var e: Array = []
+	if has("ray_broke"): e.append("Рэй признался сам. Последнее, что он сказал в жизни, было правдой.")
+	if has("bag_surfaced"): e.append("Через неделю рыбаки вытащили из воды чёрный мешок. «Майами Курьер» пишет о «новом мяснике».")
+	if has("fisher_saw"): e.append("Старый рыбак рассказал в баре про лодку без огней. Бармен запомнил.")
+	if has("rita_alibi"): e.append("Рита говорит всем, что в среду ты был у неё до полуночи. Она в это верит.")
+	if has("doakes_intel"): e.append("Деб так и не узнала, что её проболтанное «склад улик» спасло тебе пятницу.")
+	if has("archive_logged"): e.append("Лагуэрта подписала журнал архива, не читая. Доакс прочтёт.")
+	if has("lost_doakes"): e.append("Доакс до сих пор не понимает, куда ты исчез в тот вечер.")
+	for t in traces:
+		if str(t.text).begins_with("Рэй расцарапал"):
+			e.append("Царапины на запястье зажили за неделю. Масука спросил, не завёл ли ты кота."); break
+	if has("squatter_gone"): e.append("Бездомный из заброшки больше там не ночует.")
+	return e
 
 func next_steps() -> Array:
 	var s: Array = []

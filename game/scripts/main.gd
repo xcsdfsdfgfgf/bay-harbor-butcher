@@ -417,6 +417,7 @@ func _after_ritual(res: Dictionary) -> void:
 		Game.harry(Data.HARRY.code_broken)
 		Game.add_trace("Убийство без доказательств: кодекс нарушен", 2)
 	if res.get("broke", false):
+		Game.set_flag("ray_broke")
 		Game.harry("Он признался сам. Ты не просто был уверен, Декстер, — ты знал.")
 	Game.urge = 5.0
 	Game.bags = int(res.get("bags", 4))
@@ -441,10 +442,12 @@ func start_boat() -> void:
 			Game.add_suspicion(30, "Береговая охрана")
 			Game.add_trace("Береговая охрана видела лодку Декстера ночью у Гольфстрима", 2)
 		if int(res.get("shallow", 0)) > 0:
+			Game.set_flag("bag_surfaced")
 			Game.add_suspicion(8 * int(res.shallow), "Мешок всплыл")
 			Game.add_trace("Рыбаки нашли всплывший мешок с останками у Гольфстрима (%d шт.)" % int(res.shallow), 3)
 			Game.harry("Мешок на мелководье, Декстер. Море возвращает то, что ему не нужно.")
 		if res.get("witness", false):
+			Game.set_flag("fisher_saw")
 			Game.add_suspicion(10, "Рыбак видел сброс")
 			Game.add_trace("Ночной рыбак видел, как с лодки «Slice of Life» что-то бросали в воду", 2)
 		if res.get("dumped", false):
@@ -530,7 +533,11 @@ func _on_ending(id: String) -> void:
 	var bg := ColorRect.new(); bg.color = Color("0b0c16"); UI.full(bg); root.add_child(bg)
 	var t := UI.label(e.title, 20, UI.BLOOD if id in ["doakes", "harry", "relapse", "mask"] else UI.CREAM, true); t.position = Vector2(30, 16); root.add_child(t)
 	var tx := UI.label(e.text, 8, UI.CREAM); tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tx.position = Vector2(30, 46); tx.size = Vector2(250, 150); root.add_child(tx)
-	var hp := HBoxContainer.new(); hp.position = Vector2(30, 176); hp.add_theme_constant_override("separation", 6); root.add_child(hp)
+	var epi := Game.epilogue()
+	if not epi.is_empty():
+		var el2 := UI.label("• " + "\n• ".join(epi.slice(0, 3)), 6, UI.SAND); el2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		el2.position = Vector2(30, 134); el2.size = Vector2(255, 50); root.add_child(el2)
+	var hp := HBoxContainer.new(); hp.position = Vector2(30, 186); hp.add_theme_constant_override("separation", 6); root.add_child(hp)
 	var pt := TextureRect.new(); pt.texture = UI.portrait("harry"); pt.custom_minimum_size = Vector2(32, 32); pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; hp.add_child(pt)
 	var hl := UI.label("Гарри: " + e.harry, 7, Color("aab4d8")); hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hl.custom_minimum_size = Vector2(210, 0); hp.add_child(hl)
 	var st := UI.label("Итоги недели", 9, UI.TAN, true); st.position = Vector2(300, 46); root.add_child(st)
