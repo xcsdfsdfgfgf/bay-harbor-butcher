@@ -187,6 +187,28 @@ func run() -> void:
 			bt._pick(bt.lanes.size() - 1); if not bt.ok: check(false, "электрофорез: «нет совпадения»")
 		bt.queue_free()
 	check(match_seen, "электрофорез: бывают совпадения")
+	# --- взлом: катушка
+	var lkp = null
+	for it in 30:
+		lkp = load("res://scripts/mg_lockpick.gd").new()
+		lkp.params = {"diff": 2}
+		main.overlay.add_child(lkp)
+		await wait(0.02)
+		var has_spool := false
+		for q in lkp.pins:
+			if q.kind == "spool": has_spool = true
+		if has_spool: break
+		lkp.queue_free(); lkp = null
+	check(lkp != null, "взлом: бывают катушки")
+	if lkp:
+		lkp.freeze_done = true
+		for i in lkp.pins.size():
+			if lkp.pins[i].kind == "spool": lkp.sel = i
+		var pn: Dictionary = lkp.pins[lkp.sel]
+		pn.h = pn.target
+		lkp._process(0.016)
+		check(pn.false_set and not pn.set, "взлом: ложная посадка")
+		lkp.queue_free()
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)
