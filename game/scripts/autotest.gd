@@ -223,6 +223,11 @@ func run() -> void:
 	r.done_cuts.append({"cut": r.cuts[0], "dev": 2.0}); r.done_cuts.append({"cut": r.cuts[3], "dev": 5.0}); r.cut_i = 2
 	await wait(0.3)
 	await shot("ritual_cut")
+	r._start_clean()
+	r.wrap_up(); r.clean_t = 99.0
+	await wait(0.3)
+	await shot("ritual_clean")
+	r.stage = "wait"
 	r.done.emit({"released": false, "proved": true, "mess": 0.2, "bags": 4})
 	await wait(0.5)
 	# лодка

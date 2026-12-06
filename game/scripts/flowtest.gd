@@ -352,6 +352,25 @@ func run() -> void:
 	await wait(0.8)
 	check(rq.broke, "допрос: Рэй сломался")
 	rq.queue_free()
+	# --- уборка после ритуала
+	var got_c := [null]
+	var rc = load("res://scripts/mg_ritual.gd").new()
+	rc.params = {"ready": true, "photos": false}
+	main.overlay.add_child(rc)
+	await wait(0.1)
+	rc.done.connect(func(r): got_c[0] = r, CONNECT_ONE_SHOT)
+	for i in 30: rc.drops.append([Vector2(100 + i * 10, 150), Vector2.ZERO, 0.0, true])
+	rc._start_clean()
+	check(rc.stains.size() >= 5 and not rc.wrapped, "уборка: есть пятна, плёнка не свёрнута")
+	rc.clean_t = 99.0; rc.wrapped = true
+	for st in rc.stains:
+		for k in 8: rc.scrub(st.pos + Vector2(-10, 0), st.pos + Vector2(10, 0))
+	check(rc._stains_left() == 0, "уборка: всё оттёрто")
+	for i in 30:
+		if got_c[0] != null: break
+		await wait(0.1)
+	check(got_c[0] != null and got_c[0].stains == 0, "уборка: результат без пятен")
+	rc.queue_free()
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

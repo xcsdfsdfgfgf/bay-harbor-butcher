@@ -38,6 +38,11 @@ var done_cuts: Array = []
 # уборка
 var clean_t := 0.0
 var clean_need := 3.0
+var stains: Array = []        # {pos, hp, r}
+var wrapped := false          # плёнка свёрнута
+var dawn := 22.0              # секунд до рассвета на уборку
+var scrubbing := false
+var last_m := Vector2.ZERO
 var shake := 0.0
 # допрос
 var composure := 150.0
@@ -227,8 +232,26 @@ func _start_cut() -> void:
 
 func _start_clean() -> void:
 	stage = "clean"
-	clean_need = 3.0 if params.get("ready", true) else 6.0
-	text_lbl.text = ("Сверни плёнку вместе со всем, что на ней. Держи E." if params.get("ready", true) else "Плёнки нет. Отмывай пол. Держи E — долго.")
+	var ready: bool = params.get("ready", true)
+	clean_need = 1.5 if ready else 0.0
+	wrapped = not ready
+	strap_on = -1
+	dawn = (22.0 if ready else 30.0) * Game.diff_mult("qte")
+	stains = []
+	var landed: Array = []
+	for d in drops:
+		if d.size() >= 4 and d[0].y < 222 and d[0].x > 4 and d[0].x < 476: landed.append(d[0])
+	landed.shuffle()
+	var n := (4 + int(mess * 10)) if ready else mini(28, landed.size())
+	for i in mini(n, landed.size()):
+		stains.append({"pos": landed[i], "hp": 1.0, "r": 5.0})
+	# брызги, ушедшие за плёнку, — на стенах/полу у краёв
+	if ready:
+		for i in 2 + int(mess * 6):
+			stains.append({"pos": Vector2(randf_range(20, 460), [randf_range(70, 140), randf_range(196, 218)][randi() % 2]), "hp": 1.0, "r": 5.0})
+	else:
+		stains.append({"pos": BODY_POS + Vector2(124, 40), "hp": 4.0, "r": 22.0})
+	text_lbl.text = ("Сначала сверни плёнку со всем, что на ней: держи E. Потом ототри брызги, которые ушли за край (зажми мышь и три)." if ready else "Плёнки нет. Три пол мышью (зажми и води по пятнам). Рассвет близко.")
 
 func _process(delta: float) -> void:
 	if bubble_t > 0:
@@ -271,15 +294,19 @@ func _process(delta: float) -> void:
 				if hits >= 3 or tries >= 6:
 					_stab()
 		"clean":
-			if Input.is_action_pressed("interact") or Input.is_action_pressed("confirm"):
-				clean_t += delta
-				if Engine.get_process_frames() % 20 == 0: AudioMan.sfx("plastic", -8)
-				if clean_t >= clean_need:
-					if not params.get("ready", true): mess += 0.3
-					done.emit({"released": false, "proved": proved, "mess": clampf(mess, 0, 1), "bags": 4, "scratched": scratched, "broke": broke})
-					return
+			dawn -= delta
+			if not wrapped:
+				if Input.is_action_pressed("interact") or Input.is_action_pressed("confirm"):
+					clean_t += delta
+					if Engine.get_process_frames() % 20 == 0: AudioMan.sfx("plastic", -8)
+					if clean_t >= clean_need:
+						wrap_up()
+						text_lbl.text = "Плёнка свёрнута. Осталось то, что ушло за край — %d пятен. Три мышью." % _stains_left()
+			if wrapped and (_stains_left() == 0 or dawn <= 0):
+				_finish_clean(); return
 	# капли крови
 	for d in drops:
+		if d.size() >= 4: continue
 		d[0] += d[1] * delta
 		d[1].y += 260 * delta
 		d[2] -= delta
@@ -287,8 +314,36 @@ func _process(delta: float) -> void:
 			d.append(true)
 	queue_redraw()
 
+func wrap_up() -> void:
+	wrapped = true; pool = 0.0; drops = []
+
+func _stains_left() -> int:
+	var n := 0
+	for st in stains:
+		if st.hp > 0: n += 1
+	return n
+
+func scrub(from: Vector2, to: Vector2) -> void:
+	var dist := from.distance_to(to)
+	if dist < 0.5: return
+	for st in stains:
+		if st.hp <= 0: continue
+		if to.distance_to(st.pos) < st.r + 6:
+			st.hp -= dist / 60.0
+			if st.hp <= 0 and Engine.get_process_frames() % 2 == 0: AudioMan.sfx("plastic", -14, 1.5)
+
+func _finish_clean() -> void:
+	stage = "wait"
+	var left := _stains_left()
+	if not params.get("ready", true): mess += 0.2
+	mess += left * 0.05
+	text_lbl.text = "Чисто." if left == 0 else "Светает. Не отмыто пятен: %d. Кто-нибудь когда-нибудь их найдёт." % left
+	await get_tree().create_timer(1.2).timeout
+	done.emit({"released": false, "proved": proved, "mess": clampf(mess, 0, 1), "bags": 4, "scratched": scratched, "broke": broke, "stains": left})
+
 func _stab() -> void:
 	stage = "wait"
+	strap_on = -1
 	stabbed = true
 	AudioMan.sfx("stab")
 	AudioMan.sfx("heartbeat", -10, 0.6)
@@ -307,6 +362,13 @@ func _stab() -> void:
 	_start_cut()
 
 func _gui_input(event: InputEvent) -> void:
+	if stage == "clean" and wrapped:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			scrubbing = event.pressed; last_m = get_local_mouse_position()
+		elif event is InputEventMouseMotion and scrubbing:
+			var m := get_local_mouse_position()
+			scrub(last_m, m); last_m = m
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and strap_on >= 0:
 		_strap_click(get_local_mouse_position()); return
 	if stage != "cut": return
@@ -357,7 +419,7 @@ func _draw() -> void:
 				var x := BODY_POS.x + 70 + i * 22
 				draw_line(Vector2(x, 222), Vector2(x, 222 + (pool - 0.5) * 2 * (10 + i * 5)), blood, 2.0)
 	# тело
-	if stage != "clean" or clean_t < clean_need * 0.6:
+	if stage != "clean" or (not wrapped and clean_t < clean_need * 0.6):
 		var cut_x := []
 		for dc in done_cuts: cut_x.append(dc.cut.a.x)
 		draw_texture(body_tex, BODY_POS)
@@ -401,10 +463,15 @@ func _draw() -> void:
 		draw_circle(hc + Vector2(-5, 0) * s, 7 * s, UI.BLOOD)
 		draw_circle(hc + Vector2(5, 0) * s, 7 * s, UI.BLOOD)
 		draw_colored_polygon(PackedVector2Array([hc + Vector2(-12, 2) * s, hc + Vector2(12, 2) * s, hc + Vector2(0, 16) * s]), UI.BLOOD)
-	if stage == "clean":
-		var pr := clampf(clean_t / clean_need, 0, 1)
-		draw_rect(Rect2(180, 120, 120, 7), UI.INK)
-		draw_rect(Rect2(180, 120, 120 * pr, 7), UI.CREAM)
+	if stage == "clean" or (stage == "wait" and stains.size() > 0):
+		for st in stains:
+			if st.hp > 0:
+				draw_circle(st.pos, st.r * (0.5 + 0.5 * clampf(st.hp, 0, 1)), Color(0.45, 0.05, 0.08, 0.35 + 0.55 * clampf(st.hp, 0, 1)))
+		if not wrapped:
+			var pr := clampf(clean_t / maxf(clean_need, 0.01), 0, 1)
+			draw_rect(Rect2(180, 120, 120, 7), UI.INK)
+			draw_rect(Rect2(180, 120, 120 * pr, 7), UI.CREAM)
+		draw_string(UI.font, Vector2(8, 18), "До рассвета: %d с · пятен: %d" % [maxi(0, int(dawn)), _stains_left()], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, UI.INK)
 	if stage == "talk":
 		draw_string(UI.font, Vector2(356, 18), "Самообладание Рэя", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, UI.INK)
 		draw_rect(Rect2(356, 22, 110, 5), UI.DARK)
