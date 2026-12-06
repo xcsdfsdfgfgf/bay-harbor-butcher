@@ -233,6 +233,7 @@ func _update_light() -> void:
 	if eye_glow:
 		var lum := (cmod.color.r + cmod.color.g + cmod.color.b) / 3.0
 		eye_glow.modulate.a = clampf((0.75 - lum) * 1.4, 0.0, 0.55)
+	if motes: motes.emitting = not AudioMan.fx_low
 
 # ------------------------------------------------------------------ комната (плёнка)
 func _draw_room_state() -> void:
@@ -386,7 +387,7 @@ func _update_car_lights() -> void:
 		if not is_instance_valid(c) or not cars.has(c):
 			if is_instance_valid(car_lights[c]): car_lights[c].queue_free()
 			car_lights.erase(c)
-	if nf < 0.35: 
+	if nf < 0.35 or AudioMan.fx_low: 
 		for c in car_lights: car_lights[c].visible = false
 		return
 	for c in cars:
@@ -400,6 +401,7 @@ func _update_car_lights() -> void:
 func _setup_motes() -> void:
 	## пыль в луче света: заброшка (всегда), мойка — водяная взвесь, когда Рэй моет машины
 	var kind := ""
+	if AudioMan.fx_low: return
 	if map_id == "abandoned": kind = "dust"
 	elif map_id == "carwash" and Game.ray_state().mode == "work": kind = "mist"
 	if kind == "": return

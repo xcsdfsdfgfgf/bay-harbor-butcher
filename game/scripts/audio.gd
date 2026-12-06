@@ -20,6 +20,7 @@ var voice_files := {}
 
 var vols := {"Music": 0.8, "SFX": 0.9, "Voice": 1.0}
 var fullscreen := false
+var fx_low := false      # «лёгкие эффекты» для слабых ноутбуков
 const SETTINGS := "user://settings.cfg"
 
 func _setup_buses() -> void:
@@ -44,6 +45,7 @@ func save_settings() -> void:
 	for k in vols: c.set_value("audio", k, vols[k])
 	c.set_value("video", "fullscreen", fullscreen)
 	c.set_value("audio", "voice_on", voice_on)
+	c.set_value("video", "fx_low", fx_low)
 	c.save(SETTINGS)
 
 func load_settings() -> void:
@@ -52,6 +54,7 @@ func load_settings() -> void:
 	for k in vols: vols[k] = float(c.get_value("audio", k, vols[k]))
 	fullscreen = bool(c.get_value("video", "fullscreen", false))
 	voice_on = bool(c.get_value("audio", "voice_on", true))
+	fx_low = bool(c.get_value("video", "fx_low", false))
 
 func apply_settings() -> void:
 	for k in vols:
@@ -59,6 +62,7 @@ func apply_settings() -> void:
 		if i >= 0:
 			AudioServer.set_bus_volume_db(i, linear_to_db(maxf(vols[k], 0.0001)))
 			AudioServer.set_bus_mute(i, vols[k] <= 0.001)
+	Engine.max_fps = 60 if fx_low else 0
 	if fullscreen and not OS.has_feature("headless") and DisplayServer.get_name() != "headless":
 		get_window().mode = Window.MODE_FULLSCREEN
 

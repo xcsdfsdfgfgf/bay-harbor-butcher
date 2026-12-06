@@ -237,6 +237,25 @@ static func notebook(on_continue: Callable, on_menu: Callable) -> Control:
 		fs_upd.call()
 	fs_row.add_child(_btn_flat("[сменить]", fs_toggle, ink, hov, 7, UI.font_mono))
 	fs_upd.call_deferred()
+	# голоса и лёгкие эффекты
+	var vo_row := HBoxContainer.new(); sv.add_child(vo_row)
+	var vo_lbl := _lbl("", 7, Color("21263f"), UI.font_mono); vo_lbl.custom_minimum_size = Vector2(110, 0); vo_row.add_child(vo_lbl)
+	var vo_upd := func(): vo_lbl.text = "Озвучка: " + ("вкл" if AudioMan.voice_on else "выкл")
+	var vo_toggle := func():
+		AudioMan.voice_on = not AudioMan.voice_on
+		if not AudioMan.voice_on: AudioMan.stop_voice()
+		AudioMan.save_settings(); vo_upd.call()
+	vo_row.add_child(_btn_flat("[сменить]", vo_toggle, ink, hov, 7, UI.font_mono))
+	vo_upd.call()
+	var fx_row := HBoxContainer.new(); sv.add_child(fx_row)
+	var fx_lbl := _lbl("", 7, Color("21263f"), UI.font_mono); fx_lbl.custom_minimum_size = Vector2(110, 0); fx_row.add_child(fx_lbl)
+	var fx_upd := func(): fx_lbl.text = "Эффекты: " + ("лёгкие" if AudioMan.fx_low else "полные")
+	var fx_toggle := func():
+		AudioMan.fx_low = not AudioMan.fx_low
+		AudioMan.save_settings(); fx_upd.call()
+		Engine.max_fps = 60 if AudioMan.fx_low else 0
+	fx_row.add_child(_btn_flat("[сменить]", fx_toggle, ink, hov, 7, UI.font_mono))
+	fx_upd.call()
 	var help := "WASD — ходить   Shift — красться   E — действие\nT — ждать (×12)   Tab — доска   M — карта   F11 — экран\n" + Game.day_str()
 	var hl := _lbl(help, 6, Color("3e3d4c"), UI.font_mono); hl.position = Vector2(34, 150); page.add_child(hl)
 	return root
