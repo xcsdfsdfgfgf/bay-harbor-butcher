@@ -22,7 +22,13 @@ func finish_dialogs() -> void:
 		for c in main.overlay.get_children():
 			if c.get("nodes") != null: d = c
 		if d == null: return
-		if d.waiting_choice: d._pick(d.nodes[d.idx].choices[0])
+		if d.waiting_choice:
+			var pick_ch = null
+			for ch in d.nodes[d.idx].choices:
+				if ch.has("need_flag") and not Game.has(ch.need_flag): continue
+				if ch.has("not_flag") and Game.has(ch.not_flag): continue
+				pick_ch = ch; break
+			d._pick(pick_ch)
 		elif d.typing: d.chars = 9999; d._process(0.0)
 		else: d._advance()
 		await wait(0.05)
@@ -589,5 +595,6 @@ func run() -> void:
 	await wait(0.2)
 	await finish_dialogs()
 	check(Game.has("squatter_gone"), "бездомный ушёл")
+	check(Game.has_clue("canal_witness"), "бездомный: рассказал про канал")
 	print("FLOWTEST DONE fails=", fails)
 	get_tree().quit()

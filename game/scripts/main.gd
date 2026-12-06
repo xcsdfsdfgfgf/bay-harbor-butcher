@@ -418,6 +418,8 @@ func _after_ritual(res: Dictionary) -> void:
 		Game.code_marks = max(0, Game.code_marks - 2)
 		Game.harry(Data.HARRY.code_broken)
 		Game.add_trace("Убийство без доказательств: кодекс нарушен", 2)
+	if Game.has("squatter_sedated") and randf() < 0.35:
+		Game.add_trace("Бездомный проснулся со следом укола на шее и рассказал об этом патрульному", 2)
 	if res.get("broke", false):
 		Game.set_flag("ray_broke")
 		Game.harry("Он признался сам. Ты не просто был уверен, Декстер, — ты знал.")

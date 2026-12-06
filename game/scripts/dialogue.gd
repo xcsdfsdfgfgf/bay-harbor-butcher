@@ -78,6 +78,8 @@ func _show_choices() -> void:
 	waiting_choice = true
 	var i := 1
 	for ch in n.choices:
+		if ch.has("need_flag") and not Game.has(ch.need_flag): continue
+		if ch.has("not_flag") and Game.has(ch.not_flag): continue
 		var b := UI.button("%d. %s" % [i, ch.t], _pick.bind(ch), 8)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -992,6 +992,8 @@ func _door(d: Dictionary) -> void:
 	main.change_map(to, d.spawn)
 
 func _doakes_check(to: String) -> void:
+	if to == "abandoned" and Game.has("squatter_lookout") and npcs.has("doakes_tail"):
+		Game.mono("lookout_whistle", true); return
 	if npcs.has("doakes_tail") and npcs.doakes_tail.can_see(player.position):
 		Game.add_suspicion(22, "Доакс видел, куда ты вошёл")
 		Game.add_trace("Доакс видел, как Декстер ночью входил: %s" % {"rayhouse": "в дом Кастильо", "carwash": "на мойку Кастильо", "abandoned": "в заброшенный дом"}.get(to, to), 2)

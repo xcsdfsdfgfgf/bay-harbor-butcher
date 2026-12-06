@@ -59,12 +59,13 @@ var shake := 0.0
 var composure := 150.0
 var lie := ""                 # последняя ложь Рэя, которую можно поймать
 var broke := false
-const WEIGHT := {"case_file": 8.0, "photo_elena": 14.0, "insurance": 12.0, "carwash_talk": 6.0, "threat": 14.0, "trunk_blood": 28.0, "ring": 28.0, "confession": 28.0}
-const LIES := {"case_file": "court", "photo_elena": "robbery", "insurance": "everyone", "threat": "quarrel"}
+const WEIGHT := {"canal_witness": 12.0, "case_file": 8.0, "photo_elena": 14.0, "insurance": 12.0, "carwash_talk": 6.0, "threat": 14.0, "trunk_blood": 28.0, "ring": 28.0, "confession": 28.0}
+const LIES := {"canal_witness": "bum", "case_file": "court", "photo_elena": "robbery", "insurance": "everyone", "threat": "quarrel"}
 const CATCH := {
 	"robbery": ["ring", "Грабитель, говоришь? Грабители не хранят кольца в шкафу у вдовца."],
 	"court": ["trunk_blood", "Суд исключил кровь из-за бумажек. Я — не суд. Я проверил её сам."],
 	"everyone": ["confession", "«За тишину» — твои слова. Полмиллиона за тишину. Все так страхуются?"],
+	"bum": ["trunk_blood", "Бомжу можно не верить. Крови из твоего багажника — придётся."],
 	"quarrel": ["confession", "«Канал всё спрячет». В ссоре кричал — а потом сделал."],
 }
 # ремни
