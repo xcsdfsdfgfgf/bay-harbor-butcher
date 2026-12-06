@@ -6,7 +6,7 @@ signal mono_requested(text: String, who: String)
 signal toast_requested(text: String)
 signal ending_requested(id: String)
 
-const VERSION := "v1.16"
+const VERSION := "v1.17"
 const DAY_NAMES := ["", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
 const DAY_SHORT := ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
 const MIN_PER_SEC := 1.2
@@ -269,7 +269,8 @@ func final_ending() -> String:
 	var heavy := 0
 	for t in traces:
 		if int(t.sev) >= 3: heavy += 1
-	if suspicion >= 50 or heavy >= 2 or traces.size() >= 6:
+	var limit := 7 if has("rita_alibi") else 6
+	if suspicion >= 50 or heavy >= 2 or traces.size() >= limit:
 		return "dirty"
 	return "clean"
 

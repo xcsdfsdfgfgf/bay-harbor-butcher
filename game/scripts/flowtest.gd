@@ -458,8 +458,16 @@ func run() -> void:
 	Game.set_flag("rita_invited")
 	main.world._door(door("rita"))
 	await wait(0.2)
-	await finish_dialogs()
-	check(Game.has("rita_done"), "ужин у Риты")
+	var dn = top()
+	check(dn != null and dn.get("order") != null, "ужин: открылся")
+	if dn and dn.get("order") != null:
+		for k in 5:
+			var bb: Dictionary = dn.BEATS[dn.order[k]]
+			dn.pick(float(bb.opts[0][1]))
+		await wait(0.1)
+		dn._emit()
+	await wait(0.3)
+	check(Game.has("rita_done") and Game.has("rita_alibi"), "ужин у Риты: идеальный вечер → алиби")
 	# --- бездомный
 	await goto("abandoned", "door", 3, 23 * 60)
 	Game.set_flag("has_kit")

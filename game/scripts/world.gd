@@ -858,7 +858,17 @@ func _door(d: Dictionary) -> void:
 	var to: String = d.to
 	if to == "rita":
 		if Game.day == 3 and Game.minute >= 19 * 60 + 15 and Game.minute < 21 * 60 + 30 and Game.has("rita_invited") and not Game.has("rita_done"):
-			main.open_dialog("rita", func(): Game.advance(90))
+			main.open_mg("dinner", {}, func(res: Dictionary):
+				Game.set_flag("rita_done")
+				Game.advance(90)
+				Game.add_mask(4 + float(res.get("score", 0.0)) * 3.0, "")
+				if int(res.get("creepy", 0)) >= 2:
+					Game.add_trace("Дочь Риты, Астор, считает Декстера «жутким» и рассказывает об этом в школе", 1)
+				if res.get("perfect", false):
+					Game.set_flag("rita_alibi")
+					Game.add_suspicion(-8, "")
+					Game.toast("Рита — твоё алиби на вечер среды.")
+				)
 		elif Game.has("rita_done"):
 			Game.toast("Свет в окнах. Дети уже спят.")
 		else:
