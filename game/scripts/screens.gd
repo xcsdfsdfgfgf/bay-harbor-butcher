@@ -84,7 +84,9 @@ static func board() -> Control:
 	var sched := _paper(Vector2(348, 16), Vector2(114, 92), Color("f4f1e8"), "РАСПОРЯДОК РЭЯ")
 	var stext := ""
 	if Game.schedule_known.is_empty(): stext = "— неизвестно.\nСледи за ним сам\nили спроси бармена."
-	for k in Game.schedule_known: stext += "· " + Game.schedule_known[k] + "\n"
+	var slines: Array = []
+	for k in Game.schedule_known: slines.append("· " + str(Game.schedule_known[k]))
+	if not slines.is_empty(): stext = "\n".join(_fit_lines(slines, 102, 76))
 	sched.add_child(_body(stext, 102))
 	root.add_child(sched)
 	var prep := _paper(Vector2(348, 112), Vector2(114, 58), Color("dfe9f2"), "ПОДГОТОВКА")
@@ -97,9 +99,9 @@ static func board() -> Control:
 	var nxt := _paper(Vector2(330, 174), Vector2(132, 84), Color("f7c6d0"), "ЧТО ДАЛЬШЕ")
 	nxt.rotation = 0.03
 	var steps := Game.next_steps()
-	var nt := ""
-	for s in steps.slice(0, 3): nt += "→ " + s + "\n"
-	nxt.add_child(_body(nt, 120))
+	var nlines: Array = []
+	for s in steps.slice(0, 3): nlines.append("→ " + str(s))
+	nxt.add_child(_body("\n".join(_fit_lines(nlines, 120, 68)), 120))
 	root.add_child(nxt)
 	root.add_child(strings)
 	var hint := _lbl("Tab — закрыть", 7, Color("f4f1e8")); hint.position = Vector2(20, 256); root.add_child(hint)
@@ -110,6 +112,22 @@ static func _paper(pos: Vector2, size: Vector2, col: Color, title: String) -> Co
 	var pin := ColorRect.new(); pin.color = Color("4063b2"); pin.size = Vector2(4, 4); pin.position = Vector2(size.x / 2 - 2, -1); p.add_child(pin)
 	var t := _lbl(title, 7, Color("673347"), UI.font_bold); t.position = Vector2(5, 3); p.add_child(t)
 	return p
+
+static func _fit_lines(lines: Array, w: float, h: float) -> Array:
+	## сколько строк влезает в записку (моно 6px ≈ 3.7px на символ, 8px строка); лишнее — «…»
+	var per := maxi(8, int(w / 3.7))
+	var max_rows := int(h / 8.0)
+	var out: Array = []
+	var used := 0
+	for i in lines.size():
+		var rows := int(ceil(float(str(lines[i]).length()) / per))
+		var limit := max_rows if i == lines.size() - 1 else max_rows - 1
+		if used + rows > limit:
+			if out.is_empty(): out.append(str(lines[i]).substr(0, per * max_rows - 1) + "…")
+			else: out.append("… (ещё %d)" % (lines.size() - i))
+			break
+		out.append(lines[i]); used += rows
+	return out
 
 static func _body(t: String, w: float) -> Label:
 	var l := _lbl(t, 6, Color("21263f"), UI.font_mono); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
