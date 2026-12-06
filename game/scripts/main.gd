@@ -45,7 +45,7 @@ func _ready() -> void:
 	fade = ColorRect.new(); fade.color = Color(0, 0, 0, 0); UI.full(fade); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; fl.add_child(fade)
 	# «диафрагма»: смена карты — круг сжимается к Декстеру и раскрывается от него (альфа цвета = степень закрытия)
 	var ish := Shader.new()
-	ish.code = "shader_type canvas_item;\nuniform vec2 center = vec2(0.5);\nuniform float aspect = 1.777;\nuniform bool iris = true;\nvoid fragment(){ float p = COLOR.a; if (!iris) { COLOR = vec4(0.0,0.0,0.0,p); } else { vec2 d = (UV - center) * vec2(aspect, 1.0); float r = (1.0 - p) * 1.25; float a = p >= 0.999 ? 1.0 : smoothstep(r - 0.015, r, length(d)); COLOR = vec4(0.03,0.03,0.06,a); } }"
+	ish.code = "shader_type canvas_item;\nuniform vec2 center = vec2(0.5);\nuniform float aspect = 1.777;\nuniform bool iris = true;\nvoid fragment(){ float p = COLOR.a; if (!iris) { COLOR = vec4(0.0,0.0,0.0,p); } else { vec2 d = (UV - center) * vec2(aspect, 1.0); float r = (1.0 - p) * 2.2; float a = p >= 0.999 ? 1.0 : (p <= 0.001 ? 0.0 : smoothstep(r - 0.015, r, length(d))); COLOR = vec4(0.03,0.03,0.06,a); } }"
 	var imat := ShaderMaterial.new(); imat.shader = ish
 	fade.material = imat
 	Game.ending_requested.connect(_on_ending)
@@ -415,6 +415,20 @@ func do_sleep() -> void:
 	morning_call()
 
 func morning_call() -> void:
+	# четверг: рисунок от Астор, если во вторник отвёз её
+	if Game.day == 4 and Game.has("rita_school") and not Game.has("astor_drawing"):
+		Game.set_flag("astor_drawing")
+		var dr := Screens.drawing()
+		push_overlay(dr)
+		AudioMan.sfx("paper", -6)
+		Game.add_mask(6, ""); Game.add_urge(-6)
+		Game.mono("astor_drawing")
+		var after_dr := func(): _morning_call_inner()
+		_close_on(dr, ["interact", "pause"], after_dr)
+		return
+	_morning_call_inner()
+
+func _morning_call_inner() -> void:
 	## утренний звонок со своим выбором (Вт — Рита, Чт — Лагуэрта, Пт — Деб); раз в день
 	var id := "call_d%d" % Game.day
 	if not Data.DIALOGS.has(id) or Game.has(id) or Game.has("ray_dead") or Game.ending_fired: return

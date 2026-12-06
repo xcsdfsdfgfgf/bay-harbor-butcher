@@ -504,7 +504,7 @@ func _doakes_confront_check() -> void:
 	npcs.doakes.face_toward(player.position)
 	var tr: Array = []
 	for t in Game.traces: tr.append(str(t.text))
-	main.open_mg("doakes", {"mask": Game.mask, "traces": tr}, func(res: Dictionary):
+	main.open_mg("doakes", {"mask": Game.mask, "traces": tr, "laguerta": Game.has("laguerta_favor")}, func(res: Dictionary):
 		var sc: float = float(res.get("score", 0.0))
 		Game.advance(10)
 		if sc >= 1.5:

@@ -145,6 +145,41 @@ static func archive_terminal(text: String) -> Control:
 	return root
 
 # ------------------------------------------------------------------ газета
+static func drawing() -> Control:
+	## детский рисунок фломастерами от Астор (после того, как Декстер отвёз её на экскурсию)
+	var root := Control.new(); UI.full(root); root.add_child(UI.dim(0.7))
+	var page := ColorRect.new(); page.color = Color("f7f3e6"); page.position = Vector2(110, 24); page.size = Vector2(260, 200); page.rotation = 0.025; root.add_child(page)
+	var sun := Line2D.new(); sun.width = 3; sun.default_color = Color("e0c25a")
+	for i in 17: sun.add_point(Vector2(214, 34) + Vector2(18, 0).rotated(i * TAU / 16.0))
+	page.add_child(sun)
+	for i in 8:
+		var ray := Line2D.new(); ray.width = 2; ray.default_color = Color("e0c25a")
+		var dir := Vector2(1, 0).rotated(i * TAU / 8.0)
+		ray.add_point(Vector2(214, 34) + dir * 24); ray.add_point(Vector2(214, 34) + dir * 34); page.add_child(ray)
+	var grass := Line2D.new(); grass.width = 3; grass.default_color = Color("84ad42")
+	for i in 27: grass.add_point(Vector2(10 + i * 9, 170 + (4 if i % 2 == 0 else 0)))
+	page.add_child(grass)
+	# фигурки: Декстер (высокий), Рита, Астор, Коди
+	var figs := [[60, 1.25, Color("394071"), "ДЯДЯ ДЕКС"], [110, 1.1, Color("c85a7c"), "МАМА"], [150, 0.85, Color("c0461f"), "Я"], [185, 0.7, Color("4f9a94"), "КОДИ"]]
+	for f in figs:
+		var x: float = f[0]; var k: float = f[1]; var c: Color = f[2]
+		var body := Line2D.new(); body.width = 2.5; body.default_color = c
+		var top := 168.0 - 70.0 * k
+		body.add_point(Vector2(x - 8 * k, 168)); body.add_point(Vector2(x, top + 26 * k)); body.add_point(Vector2(x + 8 * k, 168))
+		page.add_child(body)
+		var torso := Line2D.new(); torso.width = 2.5; torso.default_color = c
+		torso.add_point(Vector2(x, top + 26 * k)); torso.add_point(Vector2(x, top + 10 * k)); page.add_child(torso)
+		var arms := Line2D.new(); arms.width = 2.5; arms.default_color = c
+		arms.add_point(Vector2(x - 12 * k, top + 12 * k)); arms.add_point(Vector2(x + 12 * k, top + 12 * k)); page.add_child(arms)
+		var head := Line2D.new(); head.width = 2; head.default_color = Color("6c4f40")
+		for i in 13: head.add_point(Vector2(x, top) + Vector2(7 * k, 0).rotated(i * TAU / 12.0))
+		page.add_child(head)
+		var nm := _lbl(f[3], 6, c, UI.font_bold); nm.position = Vector2(x - 18, 172); page.add_child(nm)
+	var cap := _lbl("СПАСИБО ЧТО ОТВЁЗ НА ЭКСКУРСИЮ!!!\nты самый нестрашный взрослый. Астор", 7, Color("c0461f"), UI.font_bold)
+	cap.position = Vector2(12, 8); page.add_child(cap)
+	var hint := _lbl("E — убрать на холодильник", 7, Color("f4f1e8")); hint.position = Vector2(170, 246); root.add_child(hint)
+	return root
+
 static func newspaper(text: String) -> Control:
 	var root := Control.new(); UI.full(root); root.add_child(UI.dim(0.7))
 	var page := TextureRect.new(); page.texture = load("res://assets/ui/newspaper.png"); page.position = Vector2(60, 30); page.rotation = -0.02; root.add_child(page)

@@ -4,6 +4,7 @@ extends Control
 
 signal done(res: Dictionary)
 var params := {}
+var lag_used := false
 
 const Q := [
 	{"key": "патрул", "q": "Патрульный записал тебя ночью у дома Кастильо. С какого хрена лаборант гуляет там в час ночи?"},
@@ -56,6 +57,8 @@ func _show() -> void:
 		["(Пошутить про пончики и уйти от ответа)", "joke"],
 	]
 	opts.shuffle()
+	if params.get("laguerta", false) and not lag_used:
+		opts.append(["Спросите лейтенанта Лагуэрту, где я был в четверг. Она сама меня вызвала.", "laguerta"])
 	for o in opts:
 		var b := UI.button(o[0], answer.bind(o[1]), 8); b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.custom_minimum_size = Vector2(424, 0); box.add_child(b)
@@ -73,10 +76,13 @@ func answer(kind: String) -> void:
 				score += 1.0; line = "Доакс стискивает челюсть. Угроза жалобой Лагуэрте попала в точку."
 			else:
 				score -= 0.5; line = "«Пугаешь меня? МЕНЯ?» Он подходит вплотную. Плохая идея."
+		"laguerta":
+			lag_used = true
+			score += 1.2; line = "Доакс кривится, как от лимона. Спорить с Лагуэртой он не станет — не сегодня."
 		"joke":
 			score += 0.3 if mask >= 70.0 else -0.3
 			line = "Масука ржёт из-за спины. Доакс — нет. Но разговор сбит." if mask >= 70.0 else "Шутка повисает в воздухе. Доакс не смеётся."
-	AudioMan.outcome(line.begins_with("Доакс щурится") or line.begins_with("Доакс стискивает") or (kind == "joke" and mask >= 70.0))
+	AudioMan.outcome(kind == "laguerta" or line.begins_with("Доакс щурится") or line.begins_with("Доакс стискивает") or (kind == "joke" and mask >= 70.0))
 	qi += 1
 	for c in box.get_children(): c.queue_free()
 	info.text = line

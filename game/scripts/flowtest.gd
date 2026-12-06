@@ -762,5 +762,27 @@ func run() -> void:
 	check(Game.has("doakes_busy_d4") and not Game.doakes_active(), "Доакс занят выездом — хвоста вечером нет")
 	Game.flags = fl_save; Game.day = d_save; Game.minute = m_save; Game.suspicion = s_save
 	Game.traces = Game.traces.filter(func(t): return not str(t.text).begins_with("Декстер сплавил"))
+	# --- последствия звонков v1.50
+	var fl2: Dictionary = Game.flags.duplicate()
+	var d2 := Game.day
+	var mk2 := Game.mask
+	Game.day = 4; Game.set_flag("rita_school"); Game.clear_flag("astor_drawing")
+	main.morning_call()
+	await wait(0.2)
+	check(Game.has("astor_drawing") and Game.mask > mk2, "рисунок Астор в четверг (маска выросла)")
+	main.pop_overlay(top())
+	await wait(0.1)
+	var mgd = load("res://scripts/mg_doakes.gd").new()
+	mgd.params = {"mask": 40.0, "traces": [], "laguerta": true}
+	main.overlay.add_child(mgd)
+	await wait(0.1)
+	var has_lag := false
+	for b in mgd.box.get_children():
+		if b is Button and str(b.text).find("Лагуэрту") >= 0: has_lag = true
+	check(has_lag, "допрос Доакса: можно сослаться на Лагуэрту после выезда")
+	mgd.answer("laguerta")
+	check(mgd.score >= 1.0 and mgd.lag_used, "ссылка на Лагуэрту засчитана")
+	mgd.queue_free()
+	Game.flags = fl2; Game.day = d2; Game.mask = mk2
 	print("FLOWTEST DONE fails=", fails)
 	get_tree().quit()
