@@ -358,11 +358,48 @@ def sfx_v146():
     out["engine_loop"] = loopify(lp_fast(eng, 500), 0.3) * 0.8
     return out
 
+def sfx_v151():
+    r = np.random.default_rng(61)
+    out = {}
+    # «вжух» диафрагмы: закрытие — нисходящий шорох, раскрытие — восходящий
+    tt = t(0.34)
+    nz = r.uniform(-1, 1, len(tt))
+    lo = lp_fast(nz, 2400) - lp_fast(nz, 300)
+    out["iris_close"] = lo * np.sin(np.pi * tt / 0.34) ** 1.5 * (1.0 - tt / 0.34 * 0.6) * 0.35 + np.sin(2 * np.pi * (500 - 700 * tt) * tt) * np.exp(-tt * 6) * 0.05
+    tt = t(0.42)
+    nz = r.uniform(-1, 1, len(tt))
+    lo = lp_fast(nz, 3200) - lp_fast(nz, 400)
+    out["iris_open"] = lo * np.sin(np.pi * tt / 0.42) ** 2 * (0.4 + tt / 0.42 * 0.6) * 0.28
+    return out
+
+def gull(r):
+    out = np.zeros(int(SR * 1.4))
+    for k in range(r.integers(2, 4)):
+        d = r.uniform(0.22, 0.32); tt = t(d)
+        f = (2300 - 1100 * (tt / d)) * (1 + 0.03 * np.sin(2 * np.pi * 28 * tt))
+        ph = np.cumsum(f) / SR
+        cry = (np.sin(2 * np.pi * ph) + 0.45 * np.sin(4 * np.pi * ph) + 0.2 * np.sin(6 * np.pi * ph)) * env(len(tt), 0.02, 0.08, 0.6, 0.08) * 0.05
+        place(out, cry, k * r.uniform(0.3, 0.38))
+    return out
+
+def amb_beach():
+    r = np.random.default_rng(67)
+    L2 = 28.0; n2 = int(L2 * SR); tt2 = t(L2)
+    x = r.uniform(-1, 1, n2); band = lp_fast(x, 2500) - lp_fast(x, 150)
+    waves = band * (0.3 + 0.7 * (0.5 + 0.5 * np.sin(2 * np.pi * tt2 / 7.0)) ** 3) * 0.3
+    for i in range(7): place(waves, gull(r), r.uniform(0.5, L2 - 2))
+    for i in range(3):   # детский смех/голоса вдалеке — просто мягкие всплески
+        vt = t(1.2); v = (lp_fast(r.uniform(-1, 1, len(vt)), 1400) - lp_fast(r.uniform(-1, 1, len(vt)), 500)) * np.sin(np.pi * vt / 1.2) ** 2 * 0.04
+        place(waves, v, r.uniform(1, L2 - 2))
+    return {"amb_beach": loopify(waves)}
+
 def main_extra():
     for k, v in sfx_extra().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
     for k, v in amb_extra().items(): write(k, v)
     for k, v in sfx_ui().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
     for k, v in sfx_v146().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
+    for k, v in sfx_v151().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
+    for k, v in amb_beach().items(): write(k, v)
 
 if __name__ == "__main__":
     main()

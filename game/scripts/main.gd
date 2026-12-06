@@ -157,6 +157,7 @@ func change_map(id: String, spawn: String) -> void:
 	busy = true
 	AudioMan.sfx("door", -8)
 	_iris_center()
+	AudioMan.sfx("iris_close", -9)
 	await _fade_to(1.0, 0.32)
 	if world:
 		world.queue_free()
@@ -171,6 +172,7 @@ func change_map(id: String, spawn: String) -> void:
 	_music_for_map()
 	await get_tree().process_frame
 	_iris_center()
+	AudioMan.sfx("iris_open", -10)
 	await _fade_to(0.0, 0.4)
 	busy = false
 
@@ -186,7 +188,8 @@ func _music_for_map() -> void:
 	match m:
 		"city":
 			var near_sea: bool = world != null and world.player != null and world.player.position.y > 680
-			AudioMan.play_ambience("amb_waves" if near_sea else ("amb_night" if Game.is_night() else "amb_day"))
+			if near_sea: AudioMan.play_ambience("amb_waves" if Game.is_night() else "amb_beach")
+			else: AudioMan.play_ambience("amb_night" if Game.is_night() else "amb_day")
 		"bar": AudioMan.play_ambience("amb_bar")
 		"abandoned": AudioMan.play_ambience("amb_abandoned")
 		"lab": AudioMan.play_ambience("amb_lab")

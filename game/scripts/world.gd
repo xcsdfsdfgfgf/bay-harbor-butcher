@@ -398,6 +398,16 @@ func _update_car_lights() -> void:
 		l.position = c.position; l.rotation = c.rotation
 		l.modulate.a = clampf((nf - 0.35) * 2.0, 0.0, 1.0)
 
+var sea_last := -1
+func _sea_check() -> void:
+	## подошёл к пляжу / ушёл в город / наступила ночь — фон и музыка меняются сразу, а не только при входе на карту
+	if map_id != "city" or player == null: return
+	var s := (1 if player.position.y > 680 else 0) + (2 if Game.is_night() else 0)
+	if s != sea_last:
+		var first := sea_last == -1
+		sea_last = s
+		if not first: main._music_for_map()
+
 var buzz_t := 0.0
 var buzz_len := 0.0
 func _light_buzz(delta: float) -> void:
@@ -731,6 +741,7 @@ func _process(delta: float) -> void:
 	if eye_glow and player: eye_glow.position = player.position + Vector2(0, -6)
 	_update_car_lights()
 	_light_buzz(delta)
+	_sea_check()
 	if not active:
 		return
 	var threat := _threat_near()
