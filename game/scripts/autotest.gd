@@ -181,6 +181,15 @@ func run() -> void:
 	top_overlay().done.emit({"ok": true})
 	await wait(0.3)
 	# ритуал
+	for md in ["trunk", "closet", "ledger"]:
+		main.open_mg("search", {"mode": md}, func(res): pass)
+		await wait(0.3)
+		var so = top_overlay()
+		if md == "trunk": so.warp_mouse(so.spots[0].pos)
+		await wait(0.2)
+		await shot("search_" + md)
+		so.done.emit({"ok": true})
+		await wait(0.2)
 	Game.add_clue("ring"); Game.add_clue("trunk_blood"); Game.add_clue("insurance")
 	main.open_mg("ritual", {"ready": true, "photos": true}, func(res): print("RITUAL ", res))
 	await wait(0.8)

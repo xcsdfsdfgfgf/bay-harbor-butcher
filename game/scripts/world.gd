@@ -739,16 +739,16 @@ func _interact(id: String) -> void:
 				"ledger":
 					if ray and is_instance_valid(ray): ray.say("Эй, это не для тебя!"); return
 					if Game.has_clue("insurance"): Game.toast("Бухгалтерия уже изучена."); return
-					_start_hold("ledger", 1.6, "Листаешь бумаги...")
+					_search("ledger")
 				"safe": Game.toast("Сейф. Код не знаю, деньги меня не интересуют.")
 		"rayhouse":
 			match id:
 				"closet":
 					if Game.has_clue("ring"): Game.toast("В шкафу больше ничего."); return
-					_start_hold("closet", 1.4, "Обыскиваешь шкаф...")
+					_search("closet")
 				"trunk":
 					if Game.has("has_sample"): Game.toast("Образец уже взят."); return
-					_start_hold("trunk", 1.8, "Берёшь образец...")
+					_search("trunk")
 				"tvray": Game.toast("Спортивный канал. Рэй ставит на «Долфинс».")
 		"bar":
 			match id:
@@ -808,6 +808,17 @@ func _update_hold(delta: float) -> void:
 		var id := hold_id
 		hold_id = ""; main.hud.set_hold(-1)
 		_hold_done(id)
+
+func _search(id: String) -> void:
+	main.open_mg("search", {"mode": id}, func(res: Dictionary):
+		if res.get("ok", false):
+			_hold_done(id)
+		else:
+			Game.advance(5)
+			if id == "closet" and res.get("noise", 0.0) >= 1.0:
+				Game.add_suspicion(4, "Шум в доме Рэя")
+				Game.add_trace("Рэй слышал возню у шкафа ночью", 1)
+		)
 
 func _hold_done(id: String) -> void:
 	match id:

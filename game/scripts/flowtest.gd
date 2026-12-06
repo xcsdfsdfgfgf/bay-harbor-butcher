@@ -263,6 +263,40 @@ func run() -> void:
 	rt._strap_tick(5.0)
 	check(rt.scratched and rt.strap_on == -1, "ритуал: не успел — царапины")
 	rt.queue_free()
+	# --- поиск улик
+	var got_s := [null]
+	var se = load("res://scripts/mg_search.gd").new(); se.params = {"mode": "trunk"}
+	main.overlay.add_child(se); await wait(0.05)
+	se.done.connect(func(r): got_s[0] = r, CONNECT_ONE_SHOT)
+	for sp2 in se.spots:
+		if sp2.kind == "bleach": se._trunk_click(sp2.pos); break
+	check(se.tries == 2 and not se.finished, "багажник: отбеливатель — мимо")
+	for sp2 in se.spots:
+		if sp2.kind == "blood": se._trunk_click(sp2.pos); break
+	await wait(1.8)
+	check(got_s[0] != null and got_s[0].ok, "багажник: мазок крови взят")
+	se.queue_free()
+	got_s[0] = null
+	var sc = load("res://scripts/mg_search.gd").new(); sc.params = {"mode": "closet"}
+	main.overlay.add_child(sc); await wait(0.05)
+	sc.done.connect(func(r): got_s[0] = r, CONNECT_ONE_SHOT)
+	var wrong_items := []
+	for it in sc.items:
+		if not it.has_ring: wrong_items.append(it)
+	for k in 4: sc._closet_click(wrong_items[k].rect.get_center())
+	await wait(1.8)
+	check(got_s[0] != null and not got_s[0].ok and got_s[0].noise >= 1.0, "шкаф: нашумел — ушёл")
+	sc.queue_free()
+	got_s[0] = null
+	var sl = load("res://scripts/mg_search.gd").new(); sl.params = {"mode": "ledger"}
+	main.overlay.add_child(sl); await wait(0.05)
+	sl.done.connect(func(r): got_s[0] = r, CONNECT_ONE_SHOT)
+	sl._ledger_click(sl.row_rects[4].get_center())
+	check(sl.tries == 1, "бухгалтерия: наличка — не мотив")
+	sl._ledger_click(sl.row_rects[2].get_center())
+	await wait(1.8)
+	check(got_s[0] != null and got_s[0].ok, "бухгалтерия: страховка найдена")
+	sl.queue_free()
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)
