@@ -247,6 +247,22 @@ func run() -> void:
 			if wd._doakes_lose_tick(dk, 100.0, 0.05):
 				lost = true; break
 		check(lost and Game.has("lost_doakes") and not wd.npcs.has("doakes_tail"), "оторвался от Доакса в толпе")
+	# --- ритуал: ремни
+	Game.new_game(1)
+	var rt = load("res://scripts/mg_ritual.gd").new()
+	rt.params = {"ready": true, "photos": false}
+	main.overlay.add_child(rt)
+	await wait(0.1)
+	rt.stage = "wait"
+	rt.strap_plan = [0.0]; rt.stage_t = 0.0
+	rt._strap_tick(0.05)
+	check(rt.strap_on >= 0, "ритуал: Рэй рвёт ремень")
+	check(rt._strap_click(rt.BODY_POS + rt.STRAPS[rt.strap_on].p) and rt.strap_on == -1, "ритуал: затянул ремень")
+	rt.strap_plan = [0.0]
+	rt._strap_tick(0.05)
+	rt._strap_tick(5.0)
+	check(rt.scratched and rt.strap_on == -1, "ритуал: не успел — царапины")
+	rt.queue_free()
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

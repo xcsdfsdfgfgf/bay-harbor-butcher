@@ -1,5 +1,6 @@
 extends Control
 ## Ритуал: разговор и улики → стекло → удар → расчленение → уборка.
+## Рэй не лежит смирно: во время стекла/удара он рвёт ремни — кликни по ремню, пока не вырвал руку.
 
 signal done(res: Dictionary)
 var params := {}
@@ -38,6 +39,14 @@ var done_cuts: Array = []
 var clean_t := 0.0
 var clean_need := 3.0
 var shake := 0.0
+# ремни
+const STRAPS := [{"name": "левое запястье", "p": Vector2(60, 4)}, {"name": "правое запястье", "p": Vector2(60, 56)}, {"name": "лодыжки", "p": Vector2(14, 32)}, {"name": "грудь", "p": Vector2(132, 30)}]
+var strap_plan: Array = []    # [время в стадии, ...]
+var strap_on := -1            # индекс рвущегося ремня
+var strap_t := 0.0
+var stage_t := 0.0
+var scratched := false
+var straps_held := 0
 
 func _ready() -> void:
 	UI.full(self)
@@ -121,7 +130,47 @@ func _enough() -> void:
 		btn_box.add_child(UI.button("Отпустить его", func(): done.emit({"released": true}), 7))
 		btn_box.add_child(UI.button("Вернуться к уликам", func(): _talk_ui(Data.RITUAL.not_proved), 7))
 
+func _plan_straps() -> void:
+	stage_t = 0.0
+	var n := 1 if params.get("ready", true) else 2
+	strap_plan = []
+	for i in n: strap_plan.append(randf_range(1.0, 3.2) + i * 2.0)
+
+func _strap_tick(delta: float) -> bool:
+	## true — событие с ремнём идёт, остальной ввод стадии заблокирован
+	stage_t += delta
+	if strap_on < 0:
+		if strap_plan.size() > 0 and stage_t >= strap_plan[0]:
+			strap_plan.pop_front()
+			strap_on = randi() % STRAPS.size()
+			strap_t = (1.7 if params.get("ready", true) else 1.3) * Game.diff_mult("qte")
+			shake = 0.7
+			_say(["Сука, я тебя урою!", "А-а-а! Пусти!", "Ремень… ещё чуть-чуть…"][randi() % 3])
+			text_lbl.text = "Рэй рвёт ремень (%s)! Кликни по нему, затяни!" % STRAPS[strap_on].name
+			AudioMan.sfx("punch", -6, 0.8)
+		return false
+	strap_t -= delta
+	if strap_t <= 0:
+		scratched = true; mess += 0.15; shake = 1.0
+		AudioMan.sfx("punch", 0, 0.7)
+		_say("Получи, урод!")
+		text_lbl.text = "Он вырвал руку и полоснул тебя ногтями по запястью. Под его ногтями — твоя кожа. Затянул заново, но след остался."
+		strap_on = -1
+		return false
+	return true
+
+func _strap_click(m: Vector2) -> bool:
+	if strap_on < 0: return false
+	if m.distance_to(BODY_POS + STRAPS[strap_on].p) < 14:
+		straps_held += 1
+		AudioMan.sfx("plastic", -4, 1.3)
+		text_lbl.text = "Затянул. Рэй хрипит и затихает."
+		strap_on = -1
+		return true
+	return false
+
 func _start_slide() -> void:
+	_plan_straps()
 	stage = "slide"
 	AudioMan.play_music("ritual")
 	_clear_btns()
@@ -131,6 +180,7 @@ func _start_slide() -> void:
 	_say(Data.RITUAL.ray_wake[1])
 
 func _start_kill() -> void:
+	_plan_straps()
 	stage = "kill"
 	beat_t = 0.0
 	text_lbl.text = "Слушай его сердце. Бей ровно в удар (ПРОБЕЛ в момент вспышки). Нужно 3 точных удара."
@@ -156,7 +206,8 @@ func _process(delta: float) -> void:
 	shake = max(0.0, shake - delta * 3.0)
 	position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 3.0
 	flash = max(0.0, flash - delta * 1.5)
-	match stage:
+	var strap_busy := stage in ["slide", "kill"] and _strap_tick(delta)
+	match stage if not strap_busy else "strap":
 		"slide":
 			bar_x += bar_dir * delta * 0.9
 			if bar_x > 1: bar_x = 1; bar_dir = -1
@@ -194,7 +245,7 @@ func _process(delta: float) -> void:
 				if Engine.get_process_frames() % 20 == 0: AudioMan.sfx("plastic", -8)
 				if clean_t >= clean_need:
 					if not params.get("ready", true): mess += 0.3
-					done.emit({"released": false, "proved": proved, "mess": clampf(mess, 0, 1), "bags": 4})
+					done.emit({"released": false, "proved": proved, "mess": clampf(mess, 0, 1), "bags": 4, "scratched": scratched})
 					return
 	# капли крови
 	for d in drops:
@@ -225,6 +276,8 @@ func _stab() -> void:
 	_start_cut()
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and strap_on >= 0:
+		_strap_click(get_local_mouse_position()); return
 	if stage != "cut": return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var m := get_local_mouse_position() - BODY_POS
@@ -321,5 +374,13 @@ func _draw() -> void:
 		var pr := clampf(clean_t / clean_need, 0, 1)
 		draw_rect(Rect2(180, 120, 120, 7), UI.INK)
 		draw_rect(Rect2(180, 120, 120 * pr, 7), UI.CREAM)
+	if strap_on >= 0:
+		var sp: Vector2 = BODY_POS + STRAPS[strap_on].p
+		var k := 0.5 + 0.5 * sin(stage_t * 20.0)
+		draw_rect(Rect2(sp - Vector2(10, 4), Vector2(20, 8)), Color(0.35, 0.22, 0.12, 0.9))
+		draw_arc(sp, 12 + k * 3, 0, TAU, 20, Color(UI.YELLOW, 0.6 + k * 0.4), 1.5)
+		var tl := clampf(strap_t / (1.7 * Game.diff_mult("qte")), 0, 1)
+		draw_rect(Rect2(sp.x - 14, sp.y - 18, 28, 3), UI.DARK)
+		draw_rect(Rect2(sp.x - 14, sp.y - 18, 28 * tl, 3), UI.BLOOD)
 	if flash > 0:
 		draw_rect(Rect2(0, 0, 480, 270), Color(0.6, 0.0, 0.02, flash * 0.6))

@@ -195,6 +195,7 @@ func run() -> void:
 	await wait(0.5)
 	await shot("ritual_slide")
 	r._start_kill()
+	r.strap_plan = [0.1]
 	await wait(0.6)
 	await shot("ritual_kill")
 	r._stab()

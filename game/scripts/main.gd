@@ -412,6 +412,9 @@ func _after_ritual(res: Dictionary) -> void:
 		Game.add_trace("Кровь Рэя впиталась в пол заброшки (без плёнки)", 3)
 	elif mess > 0.45:
 		Game.add_trace("Брызги крови за пределами плёнки в заброшке", 2)
+	if res.get("scratched", false):
+		Game.add_trace("Рэй расцарапал Декстеру запястье: под ногтями жертвы — кожа Декстера, на руке — свежие царапины", 2)
+		Game.add_suspicion(6, "Царапины на руке")
 	Game.advance(120)
 	Game.mono("after_kill", true)
 	await card("Мешки", "%d чёрных мешка в багажнике. Марина. До рассвета." % Game.bags, 1.4)
