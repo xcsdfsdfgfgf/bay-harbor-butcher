@@ -402,6 +402,27 @@ func start_drug() -> void:
 			if str(res.get("seen_by", "")) == "Рэй": Game.set_flag("ray_wary")
 		)
 
+func _doakes_confront_check() -> void:
+	## Доакс в лаборатории прижимает, если подозрение высокое
+	if map_id != "lab" or not npcs.has("doakes") or main.overlays > 0 or Game.has("doakes_confront"): return
+	if Game.day < 3 or Game.suspicion < 30.0: return
+	if npcs.doakes.position.distance_to(player.position) > 46: return
+	Game.set_flag("doakes_confront")
+	npcs.doakes.face_toward(player.position)
+	var tr: Array = []
+	for t in Game.traces: tr.append(str(t.text))
+	main.open_mg("doakes", {"mask": Game.mask, "traces": tr}, func(res: Dictionary):
+		var sc: float = float(res.get("score", 0.0))
+		Game.advance(10)
+		if sc >= 1.5:
+			Game.add_suspicion(-12, ""); Game.add_mask(3, ""); Game.toast("Доакс отступил. Подозрение −12.")
+		elif sc >= 0.0:
+			Game.add_suspicion(-3, "")
+		else:
+			Game.add_suspicion(10, "Доакс тебя прочитал")
+			Game.add_trace("Доакс записал в блокнот противоречия в ответах Моргана", 2)
+		)
+
 var enc_t := 0.0
 func _encounter_check(delta: float) -> void:
 	## случайная ночная встреча: раз за ночь, когда идёшь по городу
@@ -640,6 +661,7 @@ func _process(delta: float) -> void:
 	_passenger_tick(delta)
 	_patrol_stop_check()
 	_encounter_check(delta)
+	_doakes_confront_check()
 	_ray_logic(delta)
 	_bar_logic(delta)
 	_squatter_logic()

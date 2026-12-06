@@ -603,6 +603,28 @@ func run() -> void:
 	await goto("rayhouse", "garage", 2, 60)
 	var cm: Color = main.world.cmod.color
 	check(cm.r < 0.3, "темнота: дом Рэя ночью тёмный (%.2f)" % cm.r)
+	# --- Доакс прижимает в лабе
+	var got_k := [null]
+	var dk2 = load("res://scripts/mg_doakes.gd").new()
+	dk2.params = {"mask": 80.0, "traces": ["В журнале патруля: Морган, криминалист, ночью у дома Кастильо", "Масука видел Декстера ночью"]}
+	main.overlay.add_child(dk2); await wait(0.05)
+	dk2.done.connect(func(r): got_k[0] = r, CONNECT_ONE_SHOT)
+	check(dk2.questions[0].get("key", "") == "патрул" and dk2.questions[1].get("key", "") == "масук", "Доакс: вопросы по твоим следам %s" % str(dk2.questions.map(func(qq): return qq.get("key", "-"))))
+	dk2.answer("calm"); dk2._show(); dk2.answer("calm"); dk2._show(); dk2.answer("counter"); dk2._show()
+	dk2._emit()
+	check(got_k[0] != null and got_k[0].score >= 1.5, "Доакс: спокойная маска + ответный удар — выиграл")
+	dk2.queue_free()
+	Game.new_game(1)
+	Game.suspicion = 40.0
+	await goto("lab", "door", 3, 10 * 60)
+	await finish_dialogs()
+	if main.world.npcs.has("doakes"):
+		main.world.player.position = main.world.npcs.doakes.position + Vector2(10, 0)
+		main.world._doakes_confront_check()
+		await wait(0.2)
+		var tc = top()
+		check(tc != null and tc.get("questions") != null, "Доакс: подошёл в лабе при подозрении 40")
+		if tc and tc.get("questions") != null: tc._emit()
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)
