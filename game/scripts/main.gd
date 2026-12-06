@@ -34,7 +34,7 @@ func _ready() -> void:
 	fade = ColorRect.new(); fade.color = Color(0, 0, 0, 0); UI.full(fade); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; fl.add_child(fade)
 	Game.ending_requested.connect(_on_ending)
 	show_title()
-	for test in ["autotest", "flowtest"]:
+	for test in ["autotest", "flowtest", "menutest"]:
 		if ("--" + test) in OS.get_cmdline_user_args():
 			var t = load("res://scripts/%s.gd" % test).new()
 			t.main = self
@@ -118,6 +118,7 @@ func card(text: String, sub := "", t := 1.6) -> void:
 
 # ================================================================ карта мира
 func change_map(id: String, spawn: String) -> void:
+	print("[BHB] карта ", id, " / ", spawn)
 	if busy: return
 	busy = true
 	AudioMan.sfx("door", -8)
@@ -195,12 +196,14 @@ func _difficulty_menu(title_root: Control) -> void:
 		var d := UI.label(o[1], 7, UI.SAND); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; d.custom_minimum_size = Vector2(270, 0); v.add_child(d)
 	v.add_child(UI.button("Назад", func(): root.queue_free()))
 	overlay.add_child(root)
-	(v.get_child(2) as Button).call_deferred("grab_focus")
+	(v.get_child(1) as Button).call_deferred("grab_focus")
 
 func _new_game(diff: int) -> void:
+	print("[BHB] новая игра, сложность ", diff)
 	Game.delete_save()
 	Game.new_game(diff)
 	await _intro()
+	print("[BHB] интро закончено")
 	_start_world("apt", "bed")
 	await get_tree().create_timer(0.8).timeout
 	Game.mono("apt_first")
@@ -218,6 +221,7 @@ func _start_world(map: String, spawn: String) -> void:
 	change_map(map, spawn)
 
 func _intro() -> void:
+	print("[BHB] интро")
 	AudioMan.play_music("title")
 	var root := Control.new(); UI.full(root)
 	var bg := TextureRect.new(); bg.texture = load("res://assets/ui/title_bg.png"); UI.full(bg); root.add_child(bg)
