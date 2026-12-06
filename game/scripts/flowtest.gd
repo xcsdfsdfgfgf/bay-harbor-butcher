@@ -396,6 +396,26 @@ func run() -> void:
 	wr2.queue_free()
 	Game.wraps = {"wrap1": true, "wrap2": 0.5}
 	check(absf(Game.wrap_quality() - 0.75) < 0.01, "плёнка: среднее качество")
+	# --- вечер с Деб
+	var got_d := [null]
+	var dbn = load("res://scripts/mg_debnight.gd").new()
+	dbn.params = {"ray": true}
+	main.overlay.add_child(dbn); await wait(0.05)
+	dbn.done.connect(func(r): got_d[0] = r, CONNECT_ONE_SHOT)
+	dbn.listen()
+	dbn._show()
+	dbn.answer(1.0, "intel")
+	dbn._show()
+	dbn.listen()
+	dbn._show()
+	dbn._emit()
+	check(got_d[0] != null and got_d[0].listened == 2 and got_d[0].intel, "Деб: подслушал Рэя дважды и узнал про Доакса")
+	dbn.queue_free()
+	Game.new_game(1)
+	Game.set_flag("doakes_intel"); Game.day = 5; Game.minute = 20 * 60
+	check(not Game.doakes_active(), "Деб: в пятницу Доакс не следит")
+	Game.day = 4
+	check(Game.doakes_active(), "Деб: в четверг следит")
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

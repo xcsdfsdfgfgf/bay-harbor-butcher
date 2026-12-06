@@ -715,7 +715,19 @@ func _talk(id: String) -> void:
 				ray.say(["Машину мыть будешь или нет?", "Чего опять?", "Занят я."][randi() % 3]); return
 			Game.set_flag("ray_talked")
 			main.open_dialog("ray_carwash", Callable())
-		"deb": main.open_dialog("deb_bar", func(): _rm_npc("deb"))
+		"deb": main.open_mg("debnight", {"ray": ray != null and is_instance_valid(ray) and not Game.has_clue("confession")}, func(res: Dictionary):
+			_rm_npc("deb")
+			Game.set_flag("deb_done")
+			Game.advance(60)
+			var lis := int(res.get("listened", 0))
+			Game.add_mask(3 + float(res.get("score", 0.0)) * 3.0 - (8 if lis >= 2 else 0), "")
+			if lis >= 2 and not Game.has_clue("confession"):
+				Game.add_clue("confession"); Game.mono("ok_confession_deb", true)
+			if res.get("intel", false):
+				Game.set_flag("doakes_intel"); Game.toast("Доакс в пятницу вечером занят на складе улик.")
+			if res.get("boat", false):
+				Game.add_trace("Деб знает, что Декстер ночью «катался на лодке»", 1)
+			)
 		_:
 			var who := id.trim_prefix("lab_")
 			var lines := {

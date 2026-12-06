@@ -6,7 +6,7 @@ signal mono_requested(text: String, who: String)
 signal toast_requested(text: String)
 signal ending_requested(id: String)
 
-const VERSION := "v1.17"
+const VERSION := "v1.18"
 const DAY_NAMES := ["", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
 const DAY_SHORT := ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
 const MIN_PER_SEC := 1.2
@@ -343,6 +343,7 @@ func ray_state() -> Dictionary:
 	return {"map": "rayhouse", "mode": "sleep"}
 
 func doakes_active() -> bool:
+	if day == 5 and has("doakes_intel"): return false
 	return day >= 3 and day <= 5 and minute >= 18 * 60 and minute < 23 * 60 and not has("lost_doakes") and not has("ray_dead")
 
 func squatter_present() -> bool:
