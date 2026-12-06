@@ -147,8 +147,12 @@ func set_hold(v: float, label := "") -> void:
 
 var mono_stamp := 0
 
+var mono_loc := false
+
 func show_mono(text: String, who := "dexter") -> void:
-	mono_queue.append([text, who, Game.day * 1440 + Game.minute])
+	var loc := who == "dexter_loc"
+	if loc: who = "dexter"
+	mono_queue.append([text, who, Game.day * 1440 + Game.minute, loc, Game.current_map])
 	while mono_queue.size() > 2:
 		mono_queue.pop_front()
 	if not mono_panel.visible:
@@ -166,7 +170,10 @@ func _next_mono() -> void:
 	if m.size() > 2 and now - int(m[2]) > 120:
 		mono_panel.visible = false
 		return
+	if m.size() > 4 and m[3] and str(m[4]) != Game.current_map:
+		_next_mono(); return
 	mono_who = m[1]
+	mono_loc = m.size() > 3 and m[3]
 	mono_stamp = int(m[2]) if m.size() > 2 else now
 	mono_panel.visible = true
 	var st := UI.style(Color(UI.INK, 0.94), Color("7d8cc4") if m[1] == "harry" else UI.STONE, 1, 5)
@@ -219,9 +226,19 @@ func _place_mono(delta: float) -> void:
 		top = sy > 150.0
 	var ty := 58.0 if top else 218.0
 	mono_panel.position.y = lerpf(mono_panel.position.y, ty, clampf(delta * 10.0, 0, 1))
+	# тосты уезжают ниже, если монолог сверху
+	var toast_y := 116.0 if (top and mono_panel.visible) else 64.0
+	toast_box.position.y = lerpf(toast_box.position.y, toast_y, clampf(delta * 10.0, 0, 1))
 	prompt_lbl.position.y = 204.0 if top else 204.0
 	if not top and mono_panel.visible:
 		prompt_lbl.position.y = 204.0
+
+func drop_location_monos() -> void:
+	## при смене карты: мысли о прошлой локации больше не к месту
+	mono_queue = mono_queue.filter(func(q): return not (q.size() > 3 and q[3]))
+	if mono_panel.visible and mono_loc:
+		AudioMan.stop_voice()
+		_next_mono()
 
 func toast(t: String) -> void:
 	var p := UI.panel(Color(UI.INK, 0.88), UI.TAN)

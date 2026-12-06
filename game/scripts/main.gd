@@ -137,6 +137,7 @@ func change_map(id: String, spawn: String) -> void:
 		world.queue_free()
 		world = null
 	Game.current_map = id
+	if hud: hud.drop_location_monos()
 	Game.clear_flag("ray_alarm_now")
 	world = WorldScript.new()
 	world.setup(self, id, spawn)

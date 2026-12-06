@@ -6,7 +6,7 @@ signal mono_requested(text: String, who: String)
 signal toast_requested(text: String)
 signal ending_requested(id: String)
 
-const VERSION := "v1.36"
+const VERSION := "v1.37"
 const DAY_NAMES := ["", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
 const DAY_SHORT := ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
 const MIN_PER_SEC := 1.2
@@ -210,7 +210,8 @@ func mono(key: String, force := false) -> void:
 	var line = Data.MONO.get(key, key)
 	if line is Array:
 		line = line[randi() % line.size()]
-	mono_requested.emit(str(line), "dexter")
+	# мысли-«знакомства» с локацией помечаем: при смене карты они устаревают
+	mono_requested.emit(str(line), "dexter_loc" if key.ends_with("_first") else "dexter")
 
 func harry(text: String) -> void:
 	mono_requested.emit(text, "harry")
