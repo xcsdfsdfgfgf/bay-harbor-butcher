@@ -616,6 +616,41 @@ def gen_city():
         [[400, -30], [400, 656], [1630, 656]], [[1630, 640], [832, 640], [832, -30]], [[1216, -30], [1216, 640], [-30, 640]],
         [[-30, 656], [416, 656], [416, -30]], [[-30, 20], [1630, 20]], [[1232, 656], [1232, -30]], [[816, -30], [816, 336], [1630, 336]],
     ]
+    # --- v1.48: жизнь улиц — масляные пятна, заплатки, трещины, мусор, ливнёвки
+    RS = random.Random(148)
+    for _ in range(70):   # масляные пятна и следы шин на полосах
+        if RS.random() < 0.6:
+            a, b = RS.choice(HR); ox, oy = RS.randrange(10, W - 30), RS.randrange(a + 12, b - 14)
+        else:
+            a, b = RS.choice(VR); ox, oy = RS.randrange(a + 12, b - 14), RS.randrange(50, 640)
+        cv.ellipse(ox, oy, RS.randrange(4, 10), RS.randrange(2, 5), shade(road, RS.uniform(0.72, 0.82)))
+    for _ in range(18):   # асфальтовые заплатки
+        a, b = RS.choice(HR[1:]); ox, oy = RS.randrange(20, W - 60), RS.randrange(a + 12, b - 20)
+        pw, ph = RS.randrange(14, 34), RS.randrange(6, 12)
+        cv.rect(ox, oy, pw, ph, shade(road, 0.9)); cv.frame(ox, oy, pw, ph, shade(road, 0.8))
+    def crack(x, y, n):
+        for i in range(n):
+            cv.px(x, y, shade(walk, 0.78)); x += RS.choice([-1, 0, 1, 1]); y += RS.choice([0, 1, 1, -1])
+    for (a, b) in HR:
+        for _ in range(26):
+            yy = RS.choice([a + 2, b - 6]) if a > 0 else b - 6
+            crack(RS.randrange(10, W - 10), yy, RS.randrange(3, 7))
+    for (a, b) in VR:
+        for _ in range(12):
+            xx = RS.choice([a + 2, b - 6]) if a > 0 else b - 6
+            if xx < W: crack(xx, RS.randrange(50, 640), RS.randrange(3, 7))
+    litter_cols = [P["white"], P["cream"], P["rust"], P["yellow"], P["teal"], P["pink"]]
+    for (a, b) in HR:
+        for _ in range(40):   # мусор у бордюров: стаканчики, бумажки, окурки
+            yy = RS.choice([a + 8 + 2, b - 10]) if a > 0 else b - 10
+            xx = RS.randrange(6, W - 6); c = RS.choice(litter_cols)
+            if RS.random() < 0.5: cv.rect(xx, yy, 2, 1, c)
+            else: cv.px(xx, yy, c); cv.px(xx + 1, yy + 1, shade(c, 0.8))
+    for (a, b) in HR[1:]:
+        for x in range(60, W - 40, 180):   # ливнёвки у бордюра
+            for yy in (a + 10, b - 12):
+                cv.rect(x, yy, 8, 3, P["dark"])
+                for k in range(1, 8, 2): cv.vline(x + k, yy, 3, P["black"])
     save(cv.im, "maps", "city.png"); save(over.im, "maps", "city_over.png"); save(lights.im, "maps", "city_lights.png")
     save_json(md.d, "maps", "city.json")
     # миникарта
