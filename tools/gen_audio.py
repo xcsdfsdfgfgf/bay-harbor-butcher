@@ -228,7 +228,37 @@ def main():
     for k, v in sfx().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
     tt = t(0.5); write("sfx_horn", (sq(410, tt, 0.5) * 0.5 + sq(495, tt, 0.5) * 0.5) * env(len(tt), 0.01, 0.05, 0.8, 0.08) * 0.25, ogg=False)
     for k, v in ambience().items(): write(k, v)
+    main_extra()
     print("ok")
+
+
+# ---------------------------------------------------------------- звуки v1.31: поверхности шагов и инструменты
+def sfx_extra():
+    r = np.random.default_rng(31)
+    def bn(n, lo, hi):
+        x = r.uniform(-1, 1, n); return lp_fast(x, hi) - lp_fast(x, lo)
+    out = {}
+    tt = t(0.09); out["step_wood"] = (lp_fast(r.uniform(-1, 1, len(tt)), 600) * 0.5 + np.sin(2 * np.pi * 140 * tt) * 0.35) * np.exp(-tt * 45)
+    tt = t(0.11); out["step_grass"] = bn(len(tt), 1500, 6000) * np.exp(-tt * 30) * 0.9
+    tt = t(0.12); out["step_plastic"] = bn(len(tt), 2000, 9000) * (0.4 + 0.6 * np.abs(np.sin(2 * np.pi * 70 * tt))) * np.exp(-tt * 22) * 1.1
+    tt = t(0.12); out["step_metal"] = (lp_fast(r.uniform(-1, 1, len(tt)), 1200) * 0.4 + np.sin(2 * np.pi * 820 * tt) * 0.12 + np.sin(2 * np.pi * 1310 * tt) * 0.06) * np.exp(-tt * 35)
+    tt = t(0.32); out["saw"] = bn(len(tt), 700, 4200) * (0.35 + 0.65 * ((tt * 12) % 1)) * np.sin(np.pi * tt / 0.32) * 0.9
+    tt = t(0.5); out["chop"] = np.concatenate([bn(int(0.02 * SR), 2000, 8000) * 0.6, (lp_fast(r.uniform(-1, 1, len(tt)), 500) * 0.9 + np.sin(2 * np.pi * (90 - 40 * tt) * tt) * 0.7) * np.exp(-tt * 11)])
+    tt = t(0.25); out["scrub"] = lp_fast(r.uniform(-1, 1, len(tt)), 1600) * (0.5 + 0.5 * np.sin(2 * np.pi * 18 * tt)) * np.sin(np.pi * tt / 0.25) * 0.5
+    tt = t(0.6); g = np.zeros(len(tt))
+    for i in range(40):
+        k = int(r.uniform(0, len(tt) - 200)); g[k:k + 60] += r.uniform(-1, 1, 60) * np.exp(-np.arange(60) / 12) * r.uniform(0.2, 0.6)
+    out["pour"] = lp_fast(g, 6000) * 0.5
+    d = np.zeros(int(SR * 1.2))
+    for i in range(6):
+        ct = t(0.02); place(d, r.uniform(-1, 1, len(ct)) * np.exp(-ct * 200) * 0.5 + np.sin(2 * np.pi * 1800 * ct) * np.exp(-ct * 250) * 0.3, 0.1 + i * 0.09)
+    rt = t(0.4); place(d, np.sin(2 * np.pi * 420 * rt) * env(len(rt), 0.01, 0.05, 0.6, 0.1) * 0.1, 0.8)
+    out["dial"] = d
+    tt = t(0.22); out["paper"] = bn(len(tt), 1200, 7000) * np.sin(np.pi * tt / 0.22) ** 2 * 0.45
+    return out
+
+def main_extra():
+    for k, v in sfx_extra().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
 
 if __name__ == "__main__":
     main()

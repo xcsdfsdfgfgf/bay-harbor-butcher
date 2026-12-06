@@ -350,7 +350,7 @@ func open_archive() -> void:
 func show_note(text: String, kind := "newspaper") -> void:
 	var root := Screens.newspaper(text)
 	push_overlay(root)
-	AudioMan.sfx("plastic", -10)
+	AudioMan.sfx("paper", -6)
 	_close_on(root, ["interact", "pause"])
 
 # ================================================================ сон / дни
@@ -480,6 +480,7 @@ func open_travel(bus := false) -> void:
 func open_board() -> void:
 	var root := Screens.board()
 	push_overlay(root)
+	AudioMan.sfx("paper", -8, 0.9)
 	_close_on(root, ["board", "pause", "interact"])
 
 func _close_on(root: Control, actions: Array, after := Callable()) -> void:

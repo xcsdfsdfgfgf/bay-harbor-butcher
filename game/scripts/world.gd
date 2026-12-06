@@ -387,6 +387,18 @@ func start_drug() -> void:
 			if str(res.get("seen_by", "")) == "Рэй": Game.set_flag("ray_wary")
 		)
 
+func step_sound() -> String:
+	## звук шагов по поверхности
+	match map_id:
+		"apt", "lab", "bar", "rayhouse", "carwash": return "step_wood"
+		"abandoned": return "step_plastic" if Game.wrap_count() > 0 else "step"
+		"city":
+			var p: Vector2 = player.position
+			if p.x > 1250 and p.y > 690: return "step_metal"
+			for z in md.zones:
+				if z.id == "park" and _in_rect(p, z.rect): return "step_grass"
+	return "step"
+
 func nearest_door_id(p: Vector2) -> String:
 	var best := ""; var bd := 1e9
 	for d in md.doors:
@@ -510,7 +522,8 @@ func _physics_process(delta: float) -> void:
 		step_t -= delta
 		if step_t <= 0:
 			step_t = 0.32
-			AudioMan.sfx("step", -20, randf_range(0.9, 1.1))
+			var ss := step_sound()
+			AudioMan.sfx(ss, {"step": -20.0, "step_wood": -26.0, "step_grass": -27.0, "step_plastic": -27.0, "step_metal": -24.0}.get(ss, -20.0), randf_range(0.9, 1.1))
 	_npc_move(delta)
 
 func _npc_move(delta: float) -> void:
@@ -907,6 +920,7 @@ func _interact(id: String) -> void:
 					main.show_note(t, "newspaper")
 				"payphone":
 					if Game.has("called_d%d" % Game.day): Game.toast("Хватит звонков на сегодня."); return
+					AudioMan.sfx("dial", -6)
 					var st: Dictionary = Game.ray_state()
 					var lure_ok: bool = st.mode == "sofa" and Game.minute >= 20 * 60 and not Game.has("lure_tried_d%d" % Game.day) and not Game.has("ray_alert")
 					if lure_ok: Game.set_flag("can_lure")

@@ -572,6 +572,14 @@ func run() -> void:
 	check(Game.has("ray_lured"), "звонок: Рэй поверил")
 	Game.minute += 25
 	check(Game.ray_state().mode == "boat", "звонок: Рэй в марине")
+	# --- звуки поверхностей
+	for snd in ["step_wood", "step_grass", "step_plastic", "step_metal", "saw", "chop", "scrub", "pour", "dial", "paper"]:
+		if not ResourceLoader.exists("res://assets/audio/sfx_%s.wav" % snd): check(false, "звук есть: " + snd)
+	Game.new_game(1)
+	await goto("apt", "bed", 1, 8 * 60)
+	check(main.world.step_sound() == "step_wood", "шаги: квартира — дерево")
+	await goto("city", "apt", 1, 9 * 60)
+	check(main.world.step_sound() == "step", "шаги: улица — асфальт")
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

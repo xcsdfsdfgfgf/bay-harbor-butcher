@@ -44,6 +44,7 @@ func step(delta: float, pouring: bool) -> void:
 			if w.look:
 				_end(false, w.name); return
 		poured += delta
+		if Engine.get_process_frames() % 18 == 0: AudioMan.sfx("pour", -8)
 		if poured >= NEED:
 			_end(true, "")
 

@@ -349,7 +349,7 @@ func scrub(from: Vector2, to: Vector2) -> void:
 		if st.hp <= 0: continue
 		if to.distance_to(st.pos) < st.r + 6:
 			st.hp -= dist / 60.0
-			if st.hp <= 0 and Engine.get_process_frames() % 2 == 0: AudioMan.sfx("plastic", -14, 1.5)
+			if Engine.get_process_frames() % 12 == 0: AudioMan.sfx("scrub", -10, randf_range(0.9, 1.2))
 
 func _finish_clean() -> void:
 	stage = "wait"
@@ -428,7 +428,7 @@ func saw_stroke(m: Vector2) -> void:
 		if saw_dir != 0 and d != saw_dir:
 			saw_strokes += 1
 			saw_off += absf(m.x - c.a.x)
-			AudioMan.sfx("cut", -10, randf_range(0.7, 0.9))
+			AudioMan.sfx("saw", -6, randf_range(0.85, 1.1))
 			shake = 0.15
 			if saw_strokes >= 8:
 				dragging = false
@@ -439,10 +439,10 @@ func saw_stroke(m: Vector2) -> void:
 
 func cleaver_hit() -> void:
 	if power > 0.82:
-		AudioMan.sfx("stab", 0, 0.7); finish_cut(1.0)
+		AudioMan.sfx("chop", 0); finish_cut(1.0)
 	else:
 		mess += 0.05; shake = 0.6
-		AudioMan.sfx("stab", -6, 0.9)
+		AudioMan.sfx("chop", -6, 1.2)
 		text_lbl.text = "Слабо — тесак застрял в кости. Ещё замах."
 
 func finish_cut(dev: float) -> void:
