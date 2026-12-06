@@ -6,7 +6,7 @@ signal mono_requested(text: String, who: String)
 signal toast_requested(text: String)
 signal ending_requested(id: String)
 
-const VERSION := "v1.29"
+const VERSION := "v1.30"
 const DAY_NAMES := ["", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
 const DAY_SHORT := ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
 const MIN_PER_SEC := 1.2
@@ -275,6 +275,20 @@ func final_ending() -> String:
 	if suspicion >= 50 or heavy >= 2 or traces.size() >= limit:
 		return "dirty"
 	return "clean"
+
+func news_extra() -> Array:
+	## «Криминальная хроника»: газета реагирует на то, что ты наделал вчера
+	var e: Array = []
+	for t in traces:
+		var tx := str(t.text)
+		if tx.begins_with("Патруль ночью нашёл"): e.append("Патруль задержал ночью мужчину с «набором для пикника»: плёнка и стяжки. Отпущен — оказался сотрудником полиции.")
+		elif tx.begins_with("Бездомный проснулся"): e.append("Бездомный уверяет, что ночью его «укололи». Полиция списывает на алкоголь.")
+		elif tx.begins_with("Рыбаки нашли"): e.append("У Ки-Бискейн выловлен мешок с останками. Полиция не исключает серию.")
+		elif tx.begins_with("Рэй выгнал"): e.append("Владелец мойки Кастильо жалуется на «копов, которые не дают жить».")
+		elif tx.begins_with("Дочь Риты"): e.append("Школа Корал-Вэй: дети рисуют акул. Психолог: «Это нормально».")
+	if has("ray_alert") and not has("ray_dead"): e.append("Р. Кастильо заявил о слежке: «Кто-то ходит за мной по ночам».")
+	if has("lost_doakes"): e.append("Сержант Доакс получил выговор за «самовольную ночную слежку».")
+	return e.slice(0, 2)
 
 func epilogue() -> Array:
 	## короткие строки «что было потом» — по флагам недели

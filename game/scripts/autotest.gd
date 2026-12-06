@@ -269,6 +269,8 @@ func run() -> void:
 	await shot("passenger_tempt")
 	Game.urge = 30.0
 	await shot("city_traffic_day")
+	Game.add_trace("Патруль ночью нашёл у Декстера плёнку, стяжки и шприцы (у дома Кастильо)", 2)
+	Game.set_flag("lost_doakes")
 	main.show_note(Data.NEWS[2], "newspaper")
 	await wait(0.4)
 	await shot("newspaper")

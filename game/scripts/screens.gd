@@ -154,6 +154,12 @@ static func newspaper(text: String) -> Control:
 	var line := ColorRect.new(); line.color = Color("15172a"); line.position = Vector2(14, 28); line.size = Vector2(332, 2); page.add_child(line)
 	var head := _lbl(text, 9, Color("15172a"), UI.font_bold); head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.position = Vector2(126, 38); head.size = Vector2(220, 50); page.add_child(head)
+	var ex: Array = Game.news_extra() if text != Data.NEWS_GONE else []
+	if not ex.is_empty():
+		var box := ColorRect.new(); box.color = Color(0.93, 0.9, 0.81); box.position = Vector2(122, 100); box.size = Vector2(230, 72); page.add_child(box)
+		var et := _lbl("КРИМИНАЛЬНАЯ ХРОНИКА", 6, Color("8a1a1f"), UI.font_bold); et.position = Vector2(126, 104); page.add_child(et)
+		var eb := _lbl("• " + "\n• ".join(ex), 6, Color("21263f"), UI.font_mono); eb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		eb.position = Vector2(126, 114); eb.size = Vector2(220, 60); page.add_child(eb)
 	var hint := _lbl("E — закрыть", 7, Color.WHITE); hint.position = Vector2(210, 250); root.add_child(hint)
 	return root
 
