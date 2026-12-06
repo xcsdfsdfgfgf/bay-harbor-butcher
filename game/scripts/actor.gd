@@ -19,9 +19,20 @@ var bubble: Label
 var bubble_t := 0.0
 var face_vec := Vector2.DOWN
 var data := {}               # произвольные данные NPC
+var idle_t := 0.0
+var crouch := false
+var shadow: Node2D
+
+class Shadow extends Node2D:
+	var w := 7.0
+	func _draw() -> void:
+		draw_set_transform(Vector2(0, 0), 0, Vector2(1.0, 0.38))
+		draw_circle(Vector2.ZERO, w, Color(0, 0, 0, 0.28))
+		draw_circle(Vector2.ZERO, w * 0.6, Color(0, 0, 0, 0.18))
 
 func setup(char_name: String, actor_id := "") -> void:
 	id = actor_id if actor_id != "" else char_name
+	shadow = Shadow.new(); shadow.z_index = -1; shadow.position = Vector2(0, -1); add_child(shadow)
 	sprite = Sprite2D.new()
 	sprite.texture = load("res://assets/sprites/%s.png" % char_name)
 	sprite.hframes = 4
@@ -51,6 +62,12 @@ func say(t: String, dur := 2.5) -> void:
 	bubble.text = t
 	bubble.visible = true
 	bubble_t = dur
+	bubble.modulate.a = 0.0
+	bubble.pivot_offset = Vector2(60, 5)
+	bubble.scale = Vector2(0.6, 0.6)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(bubble, "modulate:a", 1.0, 0.15)
+	tw.tween_property(bubble, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func set_lying(v: bool) -> void:
 	lying = v
@@ -92,12 +109,25 @@ func _update_frame() -> void:
 		sprite.frame = 0
 		sprite.rotation = -PI / 2.0
 		sprite.offset = Vector2(2, -6)
+		if shadow: shadow.scale = Vector2(1.6, 1.0)
 	else:
 		sprite.rotation = 0.0
 		sprite.frame = dir * 4 + frame_i
-		sprite.offset = Vector2(0, -8)
+		# шаг: лёгкий подскок на кадрах 1 и 3
+		var bob := -1.0 if frame_i % 2 == 1 else 0.0
+		sprite.offset = Vector2(0, -8 + bob)
+		if shadow: shadow.scale = Vector2(1.0 if bob == 0.0 else 0.85, 1.0)
 
 func _process(delta: float) -> void:
+	if sprite and crouch and not lying:
+		sprite.scale = sprite.scale.lerp(Vector2(1.05, 0.86), delta * 12)
+		sprite.modulate.a = lerpf(sprite.modulate.a, 0.82, delta * 10)
+	elif sprite and not lying and frame_i == 0 and velocity.length() < 1.0:
+		idle_t += delta
+		sprite.scale = Vector2(1.0, 1.0 + 0.025 * sin(idle_t * 2.4 + float(get_instance_id() % 7)))
+	elif sprite:
+		sprite.scale = sprite.scale.lerp(Vector2.ONE, delta * 14)
+	if sprite and not crouch: sprite.modulate.a = lerpf(sprite.modulate.a, 1.0, delta * 10)
 	if bubble_t > 0:
 		bubble_t -= delta
 		if bubble_t <= 0: bubble.visible = false

@@ -515,6 +515,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var v := Input.get_vector("left", "right", "up", "down")
 	var sneaking := Input.is_action_pressed("sneak")
+	player.crouch = sneaking
 	if hold_id != "": v = Vector2.ZERO
 	player.walk(v, 22.0 if sneaking else 52.0, delta)
 	noise = 0.0 if v.length() < 0.1 else (10.0 if sneaking else 48.0)
