@@ -373,6 +373,27 @@ func _spawn_patrol() -> void:
 	patrol.z_index = 5
 	add_child(patrol)
 
+func nearest_door_id(p: Vector2) -> String:
+	var best := ""; var bd := 1e9
+	for d in md.doors:
+		var r: Array = d.rect
+		var c := Vector2(r[0] + r[2] / 2.0, r[1] + r[3] / 2.0)
+		if c.distance_to(p) < bd: bd = c.distance_to(p); best = str(d.id)
+	return best
+
+func _patrol_stop_check() -> void:
+	if map_id != "city" or patrol == null or hold_id != "": return
+	var key := "stopped_d%d" % (Game.day if Game.minute >= 12 * 60 else Game.day - 1)
+	if Game.has(key): return
+	if patrol.position.distance_to(player.position) > 70 or not patrol.can_see(player.position): return
+	Game.set_flag(key)
+	AudioMan.sfx("horn", -4)
+	main.open_mg("stop", {"near": nearest_door_id(player.position), "kit": Game.has("has_kit")}, func(res: Dictionary):
+		Game.advance(10)
+		if float(res.get("susp", 0.0)) > 0: Game.add_suspicion(float(res.susp), "Патруль" if float(res.susp) >= 8 else "")
+		if str(res.get("trace", "")) != "": Game.add_trace(res.trace, 2 if res.get("searched", false) and float(res.susp) > 10 else 1)
+		)
+
 func _passenger_tick(delta: float) -> void:
 	## при высоком пассажире он сам «выбирает» прохожего. Подойдёшь и уставишься — легче ему, хуже маске.
 	if tempt_key != "":
@@ -538,6 +559,7 @@ func _process(delta: float) -> void:
 				if z.id == "park" and _in_rect(player.position, z.rect): Game.mono("park_first")
 			if player.position.x > 1250 and player.position.y > 690: Game.mono("marina_first")
 	_passenger_tick(delta)
+	_patrol_stop_check()
 	_ray_logic(delta)
 	_bar_logic(delta)
 	_squatter_logic()

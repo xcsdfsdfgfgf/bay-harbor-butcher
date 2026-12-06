@@ -483,6 +483,32 @@ func run() -> void:
 	pr2._emit()
 	check(got_p[0] != null and got_p[0].spooked and got_p[0].hint, "мойка: спугнул, но узнал про страховку")
 	pr2.queue_free()
+	# --- ночной патруль
+	var got_s2 := [null]
+	var ps = load("res://scripts/mg_stop.gd").new(); ps.params = {"near": "bar", "kit": true}
+	main.overlay.add_child(ps); await wait(0.05)
+	ps.done.connect(func(r): got_s2[0] = r, CONNECT_ONE_SHOT)
+	ps.excuse(["bar", "bar_back"]); ps._emit()
+	check(got_s2[0] != null and got_s2[0].susp == 0.0, "патруль: у «Тики» — «из бара» прокатило")
+	ps.queue_free(); got_s2[0] = null
+	var ps2 = load("res://scripts/mg_stop.gd").new(); ps2.params = {"near": "rayhouse", "kit": true}
+	main.overlay.add_child(ps2); await wait(0.05)
+	ps2.done.connect(func(r): got_s2[0] = r, CONNECT_ONE_SHOT)
+	ps2.excuse(["apt"]); ps2._emit()
+	check(got_s2[0] != null and got_s2[0].searched and got_s2[0].susp >= 10, "патруль: у дома Рэя с набором — обыск")
+	ps2.queue_free()
+	Game.new_game(1)
+	await goto("city", "apt", 2, 23 * 60)
+	var wpt = main.world
+	check(wpt.patrol != null, "патруль ночью выехал")
+	if wpt.patrol:
+		wpt.patrol.position = wpt.player.position + Vector2(-30, 0); wpt.patrol.heading = Vector2.RIGHT
+		wpt._patrol_stop_check()
+		await wait(0.2)
+		var st2 = top()
+		check(st2 != null and st2.get("near") != null, "патруль: остановил (%s)" % (st2.near if st2 and st2.get("near") != null else "-"))
+		if st2 and st2.get("near") != null: st2.badge(); st2._emit()
+		await wait(0.2)
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)
