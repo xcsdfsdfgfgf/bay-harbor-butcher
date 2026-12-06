@@ -99,10 +99,10 @@ func play_music(m: String) -> void:
 func _crossfade(st: AudioStream) -> void:
 	var cur := a if a.playing else b
 	var nxt := b if cur == a else a
-	var tw := create_tween().set_parallel(true)
 	if cur.playing:
+		var tw := create_tween()
 		tw.tween_property(cur, "volume_db", -50.0, 1.5)
-		tw.chain().tween_callback(cur.stop)
+		tw.tween_callback(cur.stop)
 	if st:
 		nxt.stream = st
 		nxt.volume_db = -50.0
