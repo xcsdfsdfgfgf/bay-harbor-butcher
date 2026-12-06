@@ -31,6 +31,8 @@ var eaves_t := 0.0
 var cur_target := {}
 var noise := 0.0
 var doakes_pen_t := 0.0
+var doakes_lose := 0.0       # 0..1 — насколько Доакс потерял тебя из виду
+var doakes_said_lose := false
 
 class Patrol extends Node2D:
 	var pts: Array = []
@@ -367,8 +369,40 @@ func _spawn_patrol() -> void:
 	patrol.z_index = 5
 	add_child(patrol)
 
+func crowd_around(p: Vector2, r := 28.0) -> int:
+	var n := 0
+	for k in npcs:
+		if k.begins_with("civ") and npcs[k].position.distance_to(p) < r: n += 1
+	return n
+
+func _doakes_lose_tick(a, d: float, delta: float) -> bool:
+	## отрыв от хвоста: глухая стена между вами или толпа вокруг. true — Доакс потерян.
+	var hidden: bool = not a.can_see(player.position)
+	var crowd := crowd_around(player.position) >= 2 and d > 80
+	if hidden: doakes_lose += delta / 3.5
+	elif crowd: doakes_lose += delta / 5.0
+	else: doakes_lose = maxf(0.0, doakes_lose - delta * 0.6)
+	if hold_id == "":
+		if doakes_lose > 0.05:
+			main.hud.set_hold(doakes_lose, "Отрыв от Доакса")
+		elif doakes_lose == 0.0:
+			main.hud.set_hold(-1)
+	if doakes_lose >= 0.5 and not doakes_said_lose:
+		doakes_said_lose = true
+		a.say(["Морган?! Куда ты делся…", "Чёрт. Где он?", "Я тебя всё равно найду."][randi() % 3])
+	if doakes_lose >= 1.0:
+		Game.set_flag("lost_doakes")
+		Game.mono("doakes_lost_crowd" if crowd and not hidden else "doakes_lost_street", true)
+		Game.toast("Ты оторвался от Доакса.")
+		_rm_npc("doakes_tail")
+		doakes_lose = 0.0; doakes_said_lose = false
+		main.hud.set_hold(-1)
+		return true
+	return false
+
 func _spawn_doakes() -> void:
 	if npcs.has("doakes_tail"): return
+	doakes_lose = 0.0; doakes_said_lose = false
 	var offs := [Vector2(0, 70), Vector2(0, -70), Vector2(70, 0), Vector2(-70, 0), Vector2(50, 50)]
 	var pos: Vector2 = player.position + offs[0]
 	var space := get_world_2d().direct_space_state
@@ -411,6 +445,7 @@ func _npc_move(delta: float) -> void:
 			var d: float = a.position.distance_to(player.position)
 			if d > 220:
 				_rm_npc("doakes_tail"); _spawn_doakes(); return
+			if _doakes_lose_tick(a, d, delta): return
 			if d > 66:
 				a.walk((player.position - a.position).normalized(), 46.0 if d < 140 else 60.0, delta)
 			else:

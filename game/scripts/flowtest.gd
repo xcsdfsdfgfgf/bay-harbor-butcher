@@ -225,6 +225,28 @@ func run() -> void:
 	check(bo.witness, "лодка: рыбак видит сброс")
 	bo.queue_free()
 	await wait(0.1)
+	# --- хвост Доакса: отрыв в толпе
+	Game.new_game(1)
+	await goto("city", "apt", 3, 19 * 60)
+	var wd = main.world
+	wd._spawn_doakes()
+	await wait(0.3)
+	await finish_dialogs()
+	check(wd.npcs.has("doakes_tail"), "Доакс на хвосте")
+	var civs: Array = []
+	for k in wd.npcs:
+		if k.begins_with("civ"): civs.append(wd.npcs[k])
+	check(civs.size() >= 2, "есть прохожие: %d" % civs.size())
+	if wd.npcs.has("doakes_tail") and civs.size() >= 2:
+		var dk = wd.npcs.doakes_tail
+		var lost := false
+		for i in 400:
+			civs[0].position = wd.player.position + Vector2(6, 0)
+			civs[1].position = wd.player.position + Vector2(-6, 0)
+			dk.position = wd.player.position + Vector2(0, 100)
+			if wd._doakes_lose_tick(dk, 100.0, 0.05):
+				lost = true; break
+		check(lost and Game.has("lost_doakes") and not wd.npcs.has("doakes_tail"), "оторвался от Доакса в толпе")
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)
