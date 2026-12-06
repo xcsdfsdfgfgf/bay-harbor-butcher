@@ -53,27 +53,33 @@ static func board() -> Control:
 		var x := _lbl("X", 40, Color("b3242b", 0.85), UI.font_bold); x.position = Vector2(16, 6); pol.add_child(x)
 	var ray_pin := Vector2(182, 18)
 	# карточки улик
-	var slots := [Vector2(26, 22), Vector2(26, 82), Vector2(26, 142), Vector2(232, 22), Vector2(232, 82), Vector2(90, 202), Vector2(232, 142), Vector2(150, 142)]
+	var slots := [Vector2(22, 20), Vector2(22, 76), Vector2(230, 20), Vector2(230, 76), Vector2(22, 134), Vector2(126, 134), Vector2(230, 134), Vector2(22, 188), Vector2(126, 188), Vector2(230, 188)]
+	var detail := _lbl("Наведи на карточку — прочитать целиком.", 6, Color("f4f1e8"), UI.font_mono)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; detail.position = Vector2(20, 241); detail.size = Vector2(320, 14)
 	var i := 0
 	for c in Game.clues:
 		if i >= slots.size(): break
 		var pos: Vector2 = slots[i]
 		var card := ColorRect.new()
 		card.color = Color("fff3a8") if not c.proof else Color("f4f1e8")
-		card.position = pos; card.size = Vector2(112, 52); card.rotation = randf_range(-0.05, 0.05)
+		card.position = pos; card.size = Vector2(100, 50); card.rotation = randf_range(-0.04, 0.04)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		var full: String = c.title + ": " + c.text
+		card.mouse_entered.connect(func(): detail.text = full)
 		root.add_child(card)
 		if c.proof:
-			var band := ColorRect.new(); band.color = Color("b3242b"); band.size = Vector2(112, 9); card.add_child(band)
+			var band := ColorRect.new(); band.color = Color("b3242b"); band.size = Vector2(100, 9); band.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_child(band)
 			var bl := _lbl("ДОКАЗАТЕЛЬСТВО", 6, Color.WHITE, UI.font_bold); bl.position = Vector2(3, -1); card.add_child(bl)
 		var t := _lbl(c.title, 7, Color("21263f"), UI.font_bold); t.position = Vector2(4, 9 if c.proof else 2); card.add_child(t)
 		var tx := _lbl(c.text, 5, Color("3e3d4c"), UI.font_mono); tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tx.position = Vector2(4, 19 if c.proof else 12); tx.size = Vector2(104, 32); tx.clip_text = true; card.add_child(tx)
-		strings.lines.append([pos + Vector2(56, 2), ray_pin] if c.proof else [pos + Vector2(56, 2), pos + Vector2(56, 2)])
+		tx.position = Vector2(4, 19 if c.proof else 12); tx.size = Vector2(92, 30); tx.clip_text = true; card.add_child(tx)
+		strings.lines.append([pos + Vector2(50, 2), ray_pin] if c.proof else [pos + Vector2(50, 2), pos + Vector2(50, 2)])
 		i += 1
 	if Game.clues.is_empty():
 		var e := ColorRect.new(); e.color = Color("fff3a8"); e.position = Vector2(26, 22); e.size = Vector2(112, 40); root.add_child(e)
 		var el := _lbl("Пусто. Начни с архива\nв лаборатории.", 7, Color("21263f"), UI.font_mono); el.position = Vector2(4, 4); e.add_child(el)
 	strings.lines.append([ray_pin, ray_pin])
+	root.add_child(detail)
 	# правая колонка: распорядок, подготовка, что дальше
 	var sched := _paper(Vector2(348, 16), Vector2(114, 92), Color("f4f1e8"), "РАСПОРЯДОК РЭЯ")
 	var stext := ""

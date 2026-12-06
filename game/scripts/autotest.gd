@@ -327,6 +327,7 @@ func run() -> void:
 	main.world.player.position = Vector2(630, 650)
 	await wait(1.0)
 	await shot("city_night_traffic_mono")
+	for cid in ["threat", "canal_witness", "carwash_talk", "case_file", "photo_elena", "insurance", "trunk_blood", "ring", "confession"]: Game.add_clue(cid)
 	main.open_board()
 	await wait(0.3)
 	await shot("board2")
