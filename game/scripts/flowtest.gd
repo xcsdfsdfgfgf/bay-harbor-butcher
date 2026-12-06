@@ -209,6 +209,22 @@ func run() -> void:
 		lkp._process(0.016)
 		check(pn.false_set and not pn.set, "взлом: ложная посадка")
 		lkp.queue_free()
+	# --- лодка: глубина, мель, рыбак
+	var bo = load("res://scripts/mg_boat.gd").new()
+	bo.params = {"bags": 2}
+	main.overlay.add_child(bo)
+	await wait(0.05)
+	bo.finished = true
+	check(bo.depth_at(Vector2(1100, bo.trench_y)) >= 200, "лодка: впадина глубокая")
+	var far_y: float = bo.trench_y + 300.0 if bo.trench_y < 270 else bo.trench_y - 300.0
+	check(bo.depth_at(Vector2(950, far_y)) < 200, "лодка: вне впадины мелко")
+	bo.fisher = Vector2(1180, 20)
+	bo.pos = Vector2(950, far_y); bo.spd = 0.0; bo._drop()
+	check(bo.shallow == 1 and not bo.witness, "лодка: мешок на мели")
+	bo.pos = bo.fisher + Vector2(30, 0); bo.spd = 40.0; bo._drop()
+	check(bo.witness, "лодка: рыбак видит сброс")
+	bo.queue_free()
+	await wait(0.1)
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

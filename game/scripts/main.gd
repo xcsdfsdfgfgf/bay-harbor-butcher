@@ -423,6 +423,13 @@ func start_boat() -> void:
 		if res.get("spotted", false):
 			Game.add_suspicion(30, "Береговая охрана")
 			Game.add_trace("Береговая охрана видела лодку Декстера ночью у Гольфстрима", 2)
+		if int(res.get("shallow", 0)) > 0:
+			Game.add_suspicion(8 * int(res.shallow), "Мешок всплыл")
+			Game.add_trace("Рыбаки нашли всплывший мешок с останками у Гольфстрима (%d шт.)" % int(res.shallow), 3)
+			Game.harry("Мешок на мелководье, Декстер. Море возвращает то, что ему не нужно.")
+		if res.get("witness", false):
+			Game.add_suspicion(10, "Рыбак видел сброс")
+			Game.add_trace("Ночной рыбак видел, как с лодки «Slice of Life» что-то бросали в воду", 2)
 		if res.get("dumped", false):
 			Game.bags = 0
 			Game.set_flag("bags_dumped")
