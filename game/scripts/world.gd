@@ -14,6 +14,9 @@ var cam: Camera2D
 var cmod: CanvasModulate
 var eye_glow: Sprite2D
 var light_sprite: Sprite2D
+var light_layer: CanvasLayer
+var car_lights := {}      # Car -> Node2D (фары/стопы в световом слое)
+var motes: CPUParticles2D
 var deco: Node2D
 var npcs := {}
 var ray = null
@@ -162,6 +165,8 @@ func _ready() -> void:
 	eye_glow = Sprite2D.new(); eye_glow.texture = gt; eye_glow.modulate.a = 0.0
 	var mat2 := CanvasItemMaterial.new(); mat2.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD; eye_glow.material = mat2
 	ll.add_child(eye_glow)
+	light_layer = ll
+	_setup_motes()
 	# игрок
 	player = ActorScript.new(); player.setup("dexter", "player"); player.collision_layer = 4
 	var sp: Array = md.spawns.get(spawn_name, md.spawns.values()[0])
@@ -349,6 +354,68 @@ func _sync_npcs(first := false) -> void:
 					a.view_range = 70.0; a.fov_deg = 110.0
 	if ray:
 		ray.data["mode"] = st.mode
+
+# ------------------------------------------------------------------ фары и пылинки
+func _make_car_light() -> Node2D:
+	## конус фар (вперёд = -Y) + два красных стоп-огня; аддитивно, в световом слое
+	var n := Node2D.new()
+	var add := CanvasItemMaterial.new(); add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var cone := Polygon2D.new(); cone.material = add
+	cone.polygon = PackedVector2Array([Vector2(-3, -7), Vector2(3, -7), Vector2(15, -46), Vector2(-15, -46)])
+	var warm := Color(1.0, 0.93, 0.7, 0.34); var fade := Color(1.0, 0.9, 0.6, 0.0)
+	cone.vertex_colors = PackedColorArray([warm, warm, fade, fade])
+	n.add_child(cone)
+	for sx in [-3, 3]:
+		var tl := Polygon2D.new(); tl.material = add
+		tl.polygon = PackedVector2Array([Vector2(sx - 1.5, 7), Vector2(sx + 1.5, 7), Vector2(sx + 2, 9), Vector2(sx - 2, 9)])
+		tl.color = Color(1.0, 0.15, 0.1, 0.7); n.add_child(tl)
+	light_layer.add_child(n)
+	return n
+
+func _update_car_lights() -> void:
+	if light_layer == null: return
+	var nf := Game.night_factor()
+	for c in car_lights.keys():
+		if not is_instance_valid(c) or not cars.has(c):
+			if is_instance_valid(car_lights[c]): car_lights[c].queue_free()
+			car_lights.erase(c)
+	if nf < 0.35: 
+		for c in car_lights: car_lights[c].visible = false
+		return
+	for c in cars:
+		if not is_instance_valid(c): continue
+		if not car_lights.has(c): car_lights[c] = _make_car_light()
+		var l: Node2D = car_lights[c]
+		l.visible = true
+		l.position = c.position; l.rotation = c.rotation
+		l.modulate.a = clampf((nf - 0.35) * 2.0, 0.0, 1.0)
+
+func _setup_motes() -> void:
+	## пыль в луче света: заброшка (всегда), мойка — водяная взвесь, когда Рэй моет машины
+	var kind := ""
+	if map_id == "abandoned": kind = "dust"
+	elif map_id == "carwash" and Game.ray_state().mode == "work": kind = "mist"
+	if kind == "": return
+	motes = CPUParticles2D.new()
+	var add := CanvasItemMaterial.new(); add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD; motes.material = add
+	motes.amount = 40 if kind == "dust" else 60
+	motes.lifetime = 7.0 if kind == "dust" else 2.5
+	motes.preprocess = 6.0
+	motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	if kind == "dust":
+		motes.position = Vector2(200, 130); motes.emission_rect_extents = Vector2(180, 80)
+		motes.direction = Vector2(0.3, 1); motes.spread = 180; motes.gravity = Vector2(0, 1.5)
+		motes.initial_velocity_min = 1.0; motes.initial_velocity_max = 4.0
+		motes.color = Color(1.0, 0.92, 0.75, 0.32)
+	else:
+		motes.position = Vector2(140, 120); motes.emission_rect_extents = Vector2(90, 50)
+		motes.direction = Vector2(0, -1); motes.spread = 40; motes.gravity = Vector2(0, 30)
+		motes.initial_velocity_min = 8.0; motes.initial_velocity_max = 22.0
+		motes.color = Color(0.75, 0.88, 1.0, 0.22)
+	motes.scale_amount_min = 1.0; motes.scale_amount_max = 2.0
+	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0)); g.add_point(0.3, Color(1, 1, 1, 1)); g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+	motes.color_ramp = g
+	light_layer.add_child(motes)
 
 func _sync_traffic(n: int) -> void:
 	if not md.has("traffic"): return
@@ -636,6 +703,7 @@ func _npc_move(delta: float) -> void:
 func _process(delta: float) -> void:
 	_cam_update()
 	if eye_glow and player: eye_glow.position = player.position + Vector2(0, -6)
+	_update_car_lights()
 	if not active:
 		return
 	var threat := _threat_near()
