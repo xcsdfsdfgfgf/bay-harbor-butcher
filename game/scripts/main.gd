@@ -11,6 +11,7 @@ const MG := {
 	"struggle": preload("res://scripts/mg_struggle.gd"),
 	"search": preload("res://scripts/mg_search.gd"),
 	"eaves": preload("res://scripts/mg_eaves.gd"),
+	"archive": preload("res://scripts/mg_archive.gd"),
 	"ritual": preload("res://scripts/mg_ritual.gd"),
 	"boat": preload("res://scripts/mg_boat.gd"),
 }
@@ -323,16 +324,22 @@ func _complete_work(score: float) -> void:
 		Game.toast("Архив (компьютер в лаборатории) открыт для тебя в любое время.")
 
 func open_archive() -> void:
-	var root := Screens.archive_terminal(Data.CASE_FILE)
-	push_overlay(root)
-	AudioMan.sfx("blip")
-	var on_close := func():
+	open_mg("archive", {}, func(res: Dictionary):
 		var first := not Game.has_clue("case_file")
-		Game.add_clue("case_file"); Game.add_clue("photo_elena")
-		if first:
-			Game.mono("case_file", true); Game.advance(15)
-			Game.toast("Из дела: бармен «Тики» — алиби Рэя по вт/чт.")
-	_close_on(root, ["interact", "pause"], on_close)
+		for c in res.get("clues", []): Game.add_clue(c)
+		for l in res.get("learn", []): Game.learn_schedule(l)
+		Game.advance(5 + 3 * int(res.get("queries", 0)))
+		if first and Game.has_clue("case_file"):
+			Game.mono("case_file", true)
+		if res.get("doakes_note", false):
+			Game.mono("doakes_note", true)
+		if int(res.get("queries", 0)) > 4 and not Game.has("archive_logged"):
+			Game.set_flag("archive_logged")
+			Game.add_suspicion(4, "Журнал архива")
+			Game.add_trace("В журнале архива — серия запросов Моргана по закрытому делу Кастильо", 1)
+		if not Game.has_clue("case_file"):
+			Game.toast("Дело Кастильо так и не открыто. Попробуй поиск по фамилии.")
+		)
 
 func show_note(text: String, kind := "newspaper") -> void:
 	var root := Screens.newspaper(text)

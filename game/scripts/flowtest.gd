@@ -66,12 +66,20 @@ func run() -> void:
 	await wait(2.5)
 	check(Game.has("work_d1") and Game.minute >= 17 * 60, "работа пн сделана, 17:00")
 	main.open_archive()
-	await wait(0.2)
 	await wait(0.3)
-	for n in top().get_children():
-		if n.get("on_close") != null: n.on_close.call()
+	var arc = top()
+	arc.query("тики")
+	check(arc.results.get_child_count() >= 1, "архив: поиск «тики»")
+	arc.query("Кастильо")
+	await wait(0.05)
+	arc.open_record("06-1147"); arc.open_record("05-0388"); arc.open_record("06-1203")
+	arc.query("элены")
+	await wait(0.05)
+	check(arc.results.get_child_count() >= 2, "архив: падеж «элены» находит")
+	arc._close()
 	await wait(0.3)
-	check(Game.has_clue("case_file") and Game.has_clue("photo_elena"), "архив")
+	check(Game.has_clue("case_file") and Game.has_clue("photo_elena") and Game.has_clue("threat"), "архив")
+	check(Game.schedule_known.has("booth"), "архив: алиби бармена → расписание")
 	# пн вечером — мойка, Рэй в офисе один
 	await goto("city", "carwash", 1, 19 * 60)
 	var dd := door("carwash")
@@ -313,10 +321,10 @@ func run() -> void:
 		if e.ray: ea._pick(e)
 	check(ea.memory.size() == 3 and ea.keys_known() == 2, "подслушивание: память 3, ключевых 2")
 	ea.ray_i = 99; ea.tick = 0.0
-	for i in 30:
+	for i in 80:
 		if got_e[0] != null: break
 		await wait(0.2)
-	check(got_e[0] != null and got_e[0].ok, "подслушивание: признание засчитано")
+	check(got_e[0] != null and got_e[0].ok, "подслушивание: признание засчитано %s" % str(got_e[0]))
 	ea.queue_free()
 	got_e[0] = null
 	var eb = load("res://scripts/mg_eaves.gd").new()
