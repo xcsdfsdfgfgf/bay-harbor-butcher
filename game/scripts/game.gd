@@ -6,7 +6,7 @@ signal mono_requested(text: String, who: String)
 signal toast_requested(text: String)
 signal ending_requested(id: String)
 
-const VERSION := "v1.40"
+const VERSION := "v1.41"
 const DAY_NAMES := ["", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
 const DAY_SHORT := ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
 const MIN_PER_SEC := 1.2
@@ -181,7 +181,13 @@ func clear_flag(f: String) -> void:
 func add_suspicion(v: float, reason := "") -> void:
 	if v > 0:
 		v *= diff_mult("susp")
+	var before := suspicion
 	suspicion = clampf(suspicion + v, 0, 100)
+	for th in [30.0, 50.0, 75.0]:
+		if before < th and suspicion >= th:
+			AudioMan.danger()
+			toast("Подозрение перевалило за %d. Доакс дышит в затылок." % int(th) if th >= 50 else "Подозрение растёт. Кто-то начинает присматриваться.")
+			break
 	if v >= 8 and reason != "":
 		toast("Подозрение +%d: %s" % [int(v), reason])
 	changed.emit()

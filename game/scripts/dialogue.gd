@@ -12,6 +12,7 @@ var choice_box: VBoxContainer
 var chars := 0.0
 var typing := false
 var waiting_choice := false
+var shown: Array = []   # варианты, реально показанные игроку (с учётом need_flag/not_flag)
 var speed := 45.0
 var panel_box: PanelContainer
 const TINT := {"doakes": "c0461f", "deb": "4f9a94", "rita": "c85a7c", "laguerta": "673347", "masuka": "e0c25a",
@@ -76,6 +77,7 @@ func _show() -> void:
 func _show_choices() -> void:
 	var n: Dictionary = nodes[idx]
 	waiting_choice = true
+	shown.clear()
 	var i := 1
 	for ch in n.choices:
 		if ch.has("need_flag") and not Game.has(ch.need_flag): continue
@@ -85,6 +87,7 @@ func _show_choices() -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size = Vector2(360, 0)
 		choice_box.add_child(b)
+		shown.append(ch)
 		i += 1
 	if choice_box.get_child_count() > 0:
 		(choice_box.get_child(0) as Button).call_deferred("grab_focus")
@@ -139,10 +142,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_advance()
 	for i in 4:
 		if event.is_action_pressed("c%d" % (i + 1)) and waiting_choice:
-			var n: Dictionary = nodes[idx]
-			if i < n.choices.size():
+			if i < shown.size():
 				get_viewport().set_input_as_handled()
-				_pick(n.choices[i])
+				_pick(shown[i])
 
 static func apply_fx(fx: Dictionary) -> void:
 	if fx.has("mask"): Game.add_mask(fx.mask, "")

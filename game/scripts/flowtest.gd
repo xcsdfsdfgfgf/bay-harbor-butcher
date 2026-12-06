@@ -706,5 +706,23 @@ func run() -> void:
 	await finish_dialogs()
 	check(Game.has("squatter_gone"), "бездомный ушёл")
 	check(Game.has_clue("canal_witness"), "бездомный: рассказал про канал")
+	# --- звук v1.41 + горячие клавиши выборов
+	for sn in ["ui_move", "ui_open", "ui_close", "danger", "radio", "siren"]:
+		check(ResourceLoader.exists("res://assets/audio/sfx_%s.wav" % sn), "звук %s" % sn)
+	Game.set_flag("squatter_asked"); Game.clear_flag("has_kit")
+	var dq = load("res://scripts/dialogue.gd").new()
+	dq.setup("squatter")
+	main.overlay.add_child(dq)
+	await wait(0.1)
+	dq.idx = dq._find("menu")
+	dq._show_choices()
+	check(dq.shown.size() == 4 and str(dq.shown[0].next) == "pay", "клавиша 1 = первый ПОКАЗАННЫЙ вариант (скрытые не считаются)")
+	dq.queue_free()
+	await wait(0.1)
+	var s_before := Game.suspicion
+	Game.suspicion = 28.0
+	Game.add_suspicion(3)
+	check(Game.suspicion >= 30.0, "порог подозрения 30 пересечён (стинг)")
+	Game.suspicion = s_before
 	print("FLOWTEST DONE fails=", fails)
 	get_tree().quit()

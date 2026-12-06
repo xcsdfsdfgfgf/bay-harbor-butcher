@@ -33,6 +33,8 @@ func _ready() -> void:
 	var lights := ColorRect.new(); lights.color = Color(0.2, 0.25, 0.6, 0.15); lights.position = Vector2(0, 0); lights.size = Vector2(480, 20); add_child(lights)
 	info = UI.label("", 9, UI.CREAM); info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.position = Vector2(30, 30); info.size = Vector2(420, 70); add_child(info)
+	AudioMan.sfx("siren", -8)
+	get_tree().create_timer(0.5).timeout.connect(func(): AudioMan.sfx("radio", -9))
 	info.text = "Мигалки. Патрульный светит фонариком в лицо.\n«Сэр! Документы. Что вы делаете %s в такое время?»" % PLACE.get(near, "здесь")
 	box = VBoxContainer.new(); box.position = Vector2(30, 110); box.custom_minimum_size = Vector2(420, 0); box.add_theme_constant_override("separation", 2); add_child(box)
 	for e in EXCUSES:

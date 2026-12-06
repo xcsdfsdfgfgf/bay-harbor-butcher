@@ -307,9 +307,35 @@ def amb_extra():
     out["amb_abandoned"] = loopify(ab)
     return out
 
+
+def sfx_ui():
+    r = np.random.default_rng(41)
+    def bn(n, lo, hi):
+        x = r.uniform(-1, 1, n); return lp_fast(x, hi) - lp_fast(x, lo)
+    out = {}
+    tt = t(0.035); out["ui_move"] = (np.sin(2 * np.pi * 1450 * tt) * 0.25 + bn(len(tt), 3000, 8000) * 0.15) * np.exp(-tt * 120)
+    tt = t(0.2); out["ui_open"] = bn(len(tt), 500, 4500) * np.sin(np.pi * tt / 0.2) ** 1.5 * 0.35 + np.sin(2 * np.pi * (300 + 500 * tt) * tt) * np.exp(-tt * 18) * 0.12
+    tt = t(0.16); out["ui_close"] = bn(len(tt), 300, 2500) * np.sin(np.pi * tt / 0.16) ** 1.5 * 0.3 + np.sin(2 * np.pi * (520 - 600 * tt) * tt) * np.exp(-tt * 22) * 0.1
+    # стинг опасности: низкий удар + диссонанс (малая секунда) + шипение
+    tt = t(1.6)
+    hit = lp_fast(r.uniform(-1, 1, len(tt)), 220) * np.exp(-tt * 6) * 1.2 + np.sin(2 * np.pi * 55 * tt) * np.exp(-tt * 3) * 0.6
+    cl = sum(saw(f, tt) * 0.12 for f in (note(58), note(59), note(65))) * env(len(tt), 0.02, 0.4, 0.5, 0.8)
+    out["danger"] = reverb(hit + lp_fast(cl, 1800), 0.35) * 0.8
+    # рация патруля: шипение со всплесками + щелчки
+    tt = t(0.9)
+    sq_ = bn(len(tt), 1200, 3500) * (0.3 + 0.7 * (np.sin(2 * np.pi * 7 * tt) > 0.2)) * 0.35
+    sq_[:300] += r.uniform(-1, 1, 300) * 0.5; sq_[-300:] += r.uniform(-1, 1, 300) * 0.5
+    out["radio"] = sq_ * np.sin(np.pi * tt / 0.9) ** 0.3
+    # кряк сирены
+    tt = t(0.45); f = 600 + 900 * np.minimum(tt / 0.25, 1)
+    ph = np.cumsum(f) / SR
+    out["siren"] = (sq(1, ph, 0.5) * 0.18 + np.sin(2 * np.pi * ph) * 0.2) * env(len(tt), 0.01, 0.1, 0.8, 0.15)
+    return out
+
 def main_extra():
     for k, v in sfx_extra().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
     for k, v in amb_extra().items(): write(k, v)
+    for k, v in sfx_ui().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
 
 if __name__ == "__main__":
     main()

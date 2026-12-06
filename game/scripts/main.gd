@@ -59,13 +59,16 @@ func _fade_to(a: float, t := 0.3) -> void:
 
 func push_overlay(c: Control) -> void:
 	overlays += 1
+	AudioMan.ui_open()
 	overlay.add_child(c)
 	if world: world.set_active(false)
 	Game.time_paused = true
 
 func pop_overlay(c: Control) -> void:
 	overlays = max(0, overlays - 1)
-	if is_instance_valid(c): c.queue_free()
+	if is_instance_valid(c):
+		AudioMan.ui_close()
+		c.queue_free()
 	if overlays == 0:
 		Game.time_paused = false
 		if world and not Game.ending_fired: world.set_active(true)

@@ -92,6 +92,8 @@ static func button(text: String, cb: Callable, size := 9) -> Button:
 		cb.call()
 		)
 	b.focus_mode = Control.FOCUS_ALL
+	b.focus_entered.connect(AudioMan.ui_hover)
+	b.mouse_entered.connect(AudioMan.ui_hover)
 	return b
 
 static func full(c: Control) -> Control:

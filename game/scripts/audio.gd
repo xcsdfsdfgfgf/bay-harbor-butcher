@@ -203,6 +203,26 @@ func stop_voice() -> void:
 func voice_playing() -> bool:
 	return voice_p.playing
 
+var _ui_t := 0.0
+var _quiet_until := 0.0
+
+func ui_hover() -> void:
+	## мягкий тик при наведении/переводе фокуса; без дребезга и без звука на авто-фокусе при открытии окна
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _ui_t < 0.06 or now < _quiet_until: return
+	_ui_t = now
+	sfx("ui_move", -14, randf_range(0.95, 1.05))
+
+func ui_open() -> void:
+	_quiet_until = Time.get_ticks_msec() / 1000.0 + 0.25
+	sfx("ui_open", -10)
+
+func ui_close() -> void:
+	sfx("ui_close", -11)
+
+func danger() -> void:
+	sfx("danger", -4)
+
 func sfx(name: String, vol_db := 0.0, pitch := 1.0) -> void:
 	if not sfx_cache.has(name):
 		var path := "res://assets/audio/sfx_%s.wav" % name
