@@ -14,6 +14,10 @@ var mono_queue: Array = []
 var mono_timer := 0.0
 var mono_chars := 0.0
 var toast_box: VBoxContainer
+var tut_panel: PanelContainer
+var tut_lbl: Label
+var tut_start := Vector2.INF
+var tut_cur := ""
 var hold_bar: ProgressBar
 var hold_lbl: Label
 var vignette: ColorRect
@@ -95,6 +99,13 @@ func _ready() -> void:
 	mono_text = UI.rich("", 8); mono_text.custom_minimum_size = Vector2(340, 0); mvb.add_child(mono_text)
 	mono_hint = UI.label("E — дальше", 6, UI.STONE); mono_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; mvb.add_child(mono_hint)
 	mono_panel.visible = false; add_child(mono_panel)
+
+	# обучение первых дней: одна подсказка за раз, пропадает, как только сделал
+	tut_panel = UI.panel(Color(UI.INK, 0.78), UI.TEAL)
+	tut_panel.position = Vector2(4, 38)
+	tut_lbl = UI.label("", 7, UI.CREAM); tut_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tut_lbl.custom_minimum_size = Vector2(150, 0); tut_panel.add_child(tut_lbl)
+	tut_panel.visible = false; tut_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(tut_panel)
 
 	toast_box = VBoxContainer.new(); toast_box.position = Vector2(300, 64); toast_box.size = Vector2(176, 100)
 	toast_box.alignment = BoxContainer.ALIGNMENT_BEGIN; toast_box.add_theme_constant_override("separation", 2)
@@ -209,6 +220,52 @@ func _process(delta: float) -> void:
 				_next_mono()
 	sneak_lbl.visible = Input.is_action_pressed("sneak") and Game.current_map != ""
 	wait_lbl.visible = Input.is_action_pressed("wait")
+	_tutorial()
+	# монолог наверху — подсказка обучения прячется, чтобы не налезать
+	var hide_tut: bool = mono_panel.visible and mono_panel.position.y < 150.0
+	if tut_panel.visible and tut_panel.get_meta("fading", false) == false:
+		tut_panel.modulate.a = move_toward(tut_panel.modulate.a, 0.0 if hide_tut else 1.0, delta * 6.0)
+
+func tutorial_tip() -> String:
+	## текущая подсказка обучения ("" — нечего подсказывать)
+	if Game.has("tut_done") or Game.day > 3: return ""
+	var w = _world()
+	if not Game.has("tut_move"):
+		if w and w.player:
+			if tut_start == Vector2.INF: tut_start = w.player.position
+			elif w.player.position.distance_to(tut_start) > 24: Game.set_flag("tut_move")
+		return "WASD / стрелки — ходить"
+	if not Game.has("has_kit") and Game.current_map == "apt":
+		return "E — действие. Подойди к шкафу в спальне и возьми набор"
+	if Game.day == 1 and not Game.has("brief_d1") and not Game.has("work_d1") and Game.minute < 17 * 60:
+		return "Пора на работу: выйди за дверь и иди к «Майами Метро». M — карта города"
+	if Game.clues.size() > 0 and not Game.has("tut_board"):
+		return "Tab — доска улик: всё, что знаешь о Рэе"
+	if not Game.has("tut_wait") and Game.minute >= 17 * 60 and not Game.is_night():
+		if Input.is_action_pressed("wait"): Game.set_flag("tut_wait")
+		return "Держи T — время идёт в 12 раз быстрее (ждать ночи)"
+	if not Game.has("tut_sneak") and Game.is_night():
+		if Input.is_action_pressed("sneak"): Game.set_flag("tut_sneak")
+		return "Ночью держи Shift — красться: шаги тише, тебя труднее заметить"
+	if Game.has("tut_board") and Game.has("tut_sneak") and Game.has("tut_move"):
+		Game.set_flag("tut_done")
+	return ""
+
+func _tutorial() -> void:
+	var tip := tutorial_tip() if not Game.time_paused else ""
+	if tip != tut_cur:
+		tut_cur = tip
+		tut_lbl.text = tip
+		tut_panel.visible = tip != ""
+		tut_panel.reset_size()
+		var tpan := time_lbl.get_parent().get_parent() as Control
+		tut_panel.position.y = tpan.position.y + tpan.size.y + 3
+		if tip != "":
+			tut_panel.modulate.a = 0.0
+
+func _world():
+	var m = get_parent().get_parent() if get_parent() else null
+	return m.world if m and "world" in m and is_instance_valid(m.world) else null
 
 func skip_mono() -> bool:
 	if not mono_panel.visible:

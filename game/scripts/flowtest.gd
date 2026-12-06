@@ -724,5 +724,19 @@ func run() -> void:
 	Game.add_suspicion(3)
 	check(Game.suspicion >= 30.0, "порог подозрения 30 пересечён (стинг)")
 	Game.suspicion = s_before
+	# --- обучение первых дней
+	var hd = main.hud
+	var saved_flags: Dictionary = Game.flags.duplicate()
+	var saved_day := Game.day
+	Game.day = 1
+	for fl in ["tut_done", "tut_move", "tut_board", "tut_wait", "tut_sneak"]: Game.clear_flag(fl)
+	check(hd.tutorial_tip().begins_with("WASD"), "обучение: сначала ходьба")
+	Game.set_flag("tut_move"); Game.set_flag("brief_d1")
+	main.open_board()
+	await wait(0.2)
+	check(Game.has("tut_board"), "обучение: доска отмечена")
+	main.pop_overlay(top())
+	await wait(0.1)
+	Game.flags = saved_flags; Game.day = saved_day
 	print("FLOWTEST DONE fails=", fails)
 	get_tree().quit()

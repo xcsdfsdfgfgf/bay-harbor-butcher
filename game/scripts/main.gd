@@ -488,6 +488,7 @@ func open_travel(bus := false) -> void:
 # ================================================================ доска / карта / пауза
 func open_board() -> void:
 	var root := Screens.board()
+	Game.set_flag("tut_board")
 	push_overlay(root)
 	AudioMan.sfx("paper", -8, 0.9)
 	_close_on(root, ["board", "pause", "interact"])
