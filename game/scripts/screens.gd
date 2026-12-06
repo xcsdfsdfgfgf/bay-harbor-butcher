@@ -92,7 +92,7 @@ static func board() -> Control:
 	nxt.rotation = 0.03
 	var steps := Game.next_steps()
 	var nt := ""
-	for s in steps.slice(0, 4): nt += "→ " + s + "\n"
+	for s in steps.slice(0, 3): nt += "→ " + s + "\n"
 	nxt.add_child(_body(nt, 120))
 	root.add_child(nxt)
 	root.add_child(strings)
