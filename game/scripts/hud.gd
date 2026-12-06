@@ -145,8 +145,10 @@ func set_hold(v: float, label := "") -> void:
 	hold_bar.value = v * 100.0
 	hold_lbl.text = label
 
+var mono_stamp := 0
+
 func show_mono(text: String, who := "dexter") -> void:
-	mono_queue.append([text, who])
+	mono_queue.append([text, who, Game.day * 1440 + Game.minute])
 	while mono_queue.size() > 2:
 		mono_queue.pop_front()
 	if not mono_panel.visible:
@@ -157,7 +159,15 @@ func _next_mono() -> void:
 		mono_panel.visible = false
 		return
 	var m = mono_queue.pop_front()
+	# устаревшие мысли (прошло > 2 игровых часов) не показываем — «Майами утром» в 22:00
+	var now := Game.day * 1440 + Game.minute
+	while m.size() > 2 and now - int(m[2]) > 120 and not mono_queue.is_empty():
+		m = mono_queue.pop_front()
+	if m.size() > 2 and now - int(m[2]) > 120:
+		mono_panel.visible = false
+		return
 	mono_who = m[1]
+	mono_stamp = int(m[2]) if m.size() > 2 else now
 	mono_panel.visible = true
 	var st := UI.style(Color(UI.INK, 0.94), Color("7d8cc4") if m[1] == "harry" else UI.STONE, 1, 5)
 	if m[1] == "harry": st.bg_color = Color("141a33", 0.95)
@@ -181,6 +191,8 @@ func _next_mono() -> void:
 func _process(delta: float) -> void:
 	mono_panel.modulate.a = 0.0 if Game.time_paused else 1.0
 	_place_mono(delta)
+	if mono_panel.visible and Game.day * 1440 + Game.minute - mono_stamp > 120:
+		_next_mono()
 	if mono_panel.visible and not Game.time_paused:
 		mono_chars += delta * mono_speed
 		mono_text.visible_characters = int(mono_chars)

@@ -416,6 +416,25 @@ func run() -> void:
 	check(not Game.doakes_active(), "Деб: в пятницу Доакс не следит")
 	Game.day = 4
 	check(Game.doakes_active(), "Деб: в четверг следит")
+	# --- расчленение: инструменты
+	var rk = load("res://scripts/mg_ritual.gd").new()
+	rk.params = {"ready": true, "photos": false}
+	main.overlay.add_child(rk)
+	await wait(0.1)
+	rk._start_cut()
+	check(rk.cuts[0].tool == "saw", "расчленение: шея — пила")
+	var cx: float = rk.cuts[0].a.x
+	rk.saw_last = Vector2(cx, 20); rk.saw_dir = 0
+	for k in 10:
+		rk.saw_stroke(Vector2(cx, 40 if k % 2 == 0 else 20))
+	check(rk.cut_i == 1, "расчленение: пила — 8 ходов")
+	rk.finish_cut(1.0); rk.finish_cut(1.0); rk.finish_cut(1.0)
+	check(rk.cuts[rk.cut_i].tool == "cleaver", "расчленение: ноги — тесак")
+	rk.power = 0.3; rk.cleaver_hit()
+	check(rk.cut_i == 4, "расчленение: слабый удар застрял")
+	rk.power = 0.95; rk.cleaver_hit()
+	check(rk.cut_i == 5, "расчленение: тесак на максимуме")
+	rk.queue_free()
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

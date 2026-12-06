@@ -35,6 +35,17 @@ var cut_i := 0
 var dragging := false
 var drag_pts: Array = []
 var done_cuts: Array = []
+var saw_strokes := 0
+var saw_dir := 0
+var saw_last := Vector2.ZERO
+var saw_off := 0.0          # насколько пила ушла от линии
+var power := 0.0
+var power_dir := 1.0
+const TOOL_HELP := {
+	"scalpel": "Скальпель: веди мышью вдоль пунктира от кружка до точки. Ровно — меньше брызг.",
+	"saw": "Пила: зажми мышь на линии и води вверх-вниз вдоль неё. Нужно 8 ходов. Уйдёшь в сторону — рваный край.",
+	"cleaver": "Тесак: ПРОБЕЛ, когда замах на максимуме (светлая зона). Слабый удар — кость не перерубить с первого раза.",
+}
 # уборка
 var clean_t := 0.0
 var clean_need := 3.0
@@ -86,11 +97,11 @@ func _ready() -> void:
 	text_lbl = UI.label("", 8); text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; text_lbl.custom_minimum_size = Vector2(452, 0); v.add_child(text_lbl)
 	btn_box = HFlowContainer.new(); btn_box.add_theme_constant_override("h_separation", 3); btn_box.add_theme_constant_override("v_separation", 2); v.add_child(btn_box)
 	cuts = [
-		{"name": "шея", "a": Vector2(171, 14), "b": Vector2(171, 50)},
-		{"name": "рука", "a": Vector2(110, -2), "b": Vector2(110, 14)},
-		{"name": "рука", "a": Vector2(110, 50), "b": Vector2(110, 66)},
-		{"name": "таз", "a": Vector2(96, 10), "b": Vector2(96, 54)},
-		{"name": "ноги", "a": Vector2(52, 12), "b": Vector2(52, 52)},
+		{"name": "шея", "tool": "saw", "a": Vector2(171, 14), "b": Vector2(171, 50)},
+		{"name": "рука", "tool": "scalpel", "a": Vector2(110, -2), "b": Vector2(110, 14)},
+		{"name": "рука", "tool": "scalpel", "a": Vector2(110, 50), "b": Vector2(110, 66)},
+		{"name": "таз", "tool": "saw", "a": Vector2(96, 10), "b": Vector2(96, 54)},
+		{"name": "ноги", "tool": "cleaver", "a": Vector2(52, 12), "b": Vector2(52, 52)},
 	]
 	_talk_ui(Data.RITUAL.wake)
 	var vl0 := AudioMan.voice("dexter", Data.RITUAL.wake)
@@ -225,7 +236,7 @@ func _start_kill() -> void:
 func _start_cut() -> void:
 	stage = "cut"
 	cut_i = 0
-	text_lbl.text = Data.RITUAL.after + "  Проведи мышью вдоль пунктира от кружка до конца. Точнее — меньше брызг."
+	text_lbl.text = Data.RITUAL.after + "  " + TOOL_HELP[cuts[0].tool]
 	_narrate(Data.RITUAL.after)
 	_say("")
 	bubble.text = ""
@@ -293,6 +304,13 @@ func _process(delta: float) -> void:
 					_say(["Нет! НЕТ!", "Помогите!", "Пожалуйста..."][randi() % 3])
 				if hits >= 3 or tries >= 6:
 					_stab()
+		"cut":
+			if cut_i < cuts.size() and cuts[cut_i].tool == "cleaver":
+				power += power_dir * delta * 1.4
+				if power >= 1.0: power = 1.0; power_dir = -1.0
+				if power <= 0.0: power = 0.0; power_dir = 1.0
+				if Input.is_action_just_pressed("confirm") or Input.is_action_just_pressed("interact"):
+					cleaver_hit()
 		"clean":
 			dawn -= delta
 			if not wrapped:
@@ -372,35 +390,79 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and strap_on >= 0:
 		_strap_click(get_local_mouse_position()); return
 	if stage != "cut": return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		var m := get_local_mouse_position() - BODY_POS
-		var c: Dictionary = cuts[cut_i]
-		if event.pressed and m.distance_to(c.a) < 9:
-			dragging = true; drag_pts = [m]
-		elif not event.pressed and dragging:
-			dragging = false
-			if m.distance_to(c.b) < 12:
-				var dev := 0.0
-				for p in drag_pts: dev += abs(p.x - c.a.x)
-				dev /= max(1, drag_pts.size())
-				mess += clampf((dev - 2.0) / 30.0, 0, 0.15)
-				done_cuts.append({"cut": c, "dev": dev})
-				AudioMan.sfx("cut")
-				var mid: Vector2 = BODY_POS + (c.a + c.b) / 2.0
-				for i in 18:
-					var a := randf_range(-PI, 0)
-					drops.append([mid, Vector2(cos(a), sin(a)) * randf_range(30, 110), randf_range(0.2, 0.6)])
-				shake = 0.4
-				cut_i += 1
-				if cut_i >= cuts.size():
-					text_lbl.text = "Пять разрезов. Четыре мешка."
-					stage = "wait"
-					await get_tree().create_timer(1.2).timeout
-					_start_clean()
-			else:
-				text_lbl.text = "Разрез не закончен — веди до конца пунктира."
-	if event is InputEventMouseMotion and dragging:
-		drag_pts.append(get_local_mouse_position() - BODY_POS)
+	var c: Dictionary = cuts[cut_i]
+	var m := get_local_mouse_position() - BODY_POS
+	match c.tool:
+		"scalpel":
+			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+				if event.pressed and m.distance_to(c.a) < 9:
+					dragging = true; drag_pts = [m]
+				elif not event.pressed and dragging:
+					dragging = false
+					if m.distance_to(c.b) < 12:
+						var dev := 0.0
+						for p in drag_pts: dev += abs(p.x - c.a.x)
+						dev /= max(1, drag_pts.size())
+						finish_cut(dev)
+					else:
+						text_lbl.text = "Разрез не закончен — веди до конца пунктира."
+			if event is InputEventMouseMotion and dragging:
+				drag_pts.append(m)
+		"saw":
+			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+				if event.pressed and absf(m.x - c.a.x) < 10 and m.y > c.a.y - 6 and m.y < c.b.y + 6:
+					dragging = true; saw_last = m; saw_dir = 0
+				elif not event.pressed:
+					dragging = false
+			if event is InputEventMouseMotion and dragging:
+				saw_stroke(m)
+		"cleaver":
+			pass
+
+func saw_stroke(m: Vector2) -> void:
+	var c: Dictionary = cuts[cut_i]
+	var dy := m.y - saw_last.y
+	if absf(dy) > 3.0:
+		var d := 1 if dy > 0 else -1
+		if saw_dir != 0 and d != saw_dir:
+			saw_strokes += 1
+			saw_off += absf(m.x - c.a.x)
+			AudioMan.sfx("cut", -10, randf_range(0.7, 0.9))
+			shake = 0.15
+			if saw_strokes >= 8:
+				dragging = false
+				finish_cut(saw_off / saw_strokes)
+				return
+		saw_dir = d
+		saw_last = m
+
+func cleaver_hit() -> void:
+	if power > 0.82:
+		AudioMan.sfx("stab", 0, 0.7); finish_cut(1.0)
+	else:
+		mess += 0.05; shake = 0.6
+		AudioMan.sfx("stab", -6, 0.9)
+		text_lbl.text = "Слабо — тесак застрял в кости. Ещё замах."
+
+func finish_cut(dev: float) -> void:
+	var c: Dictionary = cuts[cut_i]
+	mess += clampf((dev - 2.0) / 30.0, 0, 0.15)
+	done_cuts.append({"cut": c, "dev": dev})
+	AudioMan.sfx("cut")
+	var mid: Vector2 = BODY_POS + (c.a + c.b) / 2.0
+	for i in 18:
+		var a := randf_range(-PI, 0)
+		drops.append([mid, Vector2(cos(a), sin(a)) * randf_range(30, 110), randf_range(0.2, 0.6)])
+	shake = 0.4
+	cut_i += 1
+	saw_strokes = 0; saw_off = 0.0; power = 0.0
+	if cut_i >= cuts.size():
+		text_lbl.text = "Пять разрезов. Четыре мешка."
+		stage = "wait"
+		await get_tree().create_timer(1.2).timeout
+		_start_clean()
+	else:
+		text_lbl.text = TOOL_HELP[cuts[cut_i].tool]
 
 func _draw() -> void:
 	var blood := Color("7d1418")
@@ -441,6 +503,12 @@ func _draw() -> void:
 			if i % 2 == 0: draw_line(a.lerp(b, float(i) / n), a.lerp(b, float(i + 1) / n), UI.CREAM, 1.0)
 		draw_arc(a, 5, 0, TAU, 16, UI.YELLOW, 1.0)
 		draw_circle(b, 2, UI.YELLOW)
+		if c.tool == "saw":
+			draw_string(UI.font, b + Vector2(8, 0), "ходов: %d/8" % saw_strokes, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, UI.YELLOW)
+		if c.tool == "cleaver":
+			draw_rect(Rect2(a.x - 40, a.y - 26, 80, 5), UI.DARK)
+			draw_rect(Rect2(a.x - 40 + 80 * 0.82, a.y - 26, 80 * 0.18, 5), Color(0.94, 0.9, 0.75, 0.6))
+			draw_rect(Rect2(a.x - 40, a.y - 26, 80 * power, 5), UI.BLOOD)
 		if dragging and drag_pts.size() > 1:
 			for i in drag_pts.size() - 1:
 				draw_line(BODY_POS + drag_pts[i], BODY_POS + drag_pts[i + 1], blood_l, 1.5)
