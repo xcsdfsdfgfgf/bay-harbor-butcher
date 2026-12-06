@@ -625,15 +625,26 @@ func _bar_logic(delta: float) -> void:
 	var in_zone := false
 	for z in md.zones:
 		if z.id == "ray_booth" and _in_rect(player.position, z.rect): in_zone = true
-	if ray and is_instance_valid(ray) and Game.ray_state().mode == "booth" and not Game.has_clue("confession") and in_zone:
+	var tried_today := Game.has("eaves_fail_d%d" % Game.day)
+	if ray and is_instance_valid(ray) and Game.ray_state().mode == "booth" and not Game.has_clue("confession") and in_zone and not tried_today:
 		eaves_t += delta
-		main.hud.set_hold(eaves_t / 9.0, "Подслушиваешь Рэя...")
-		if eaves_t > 4.0 and npcs.has("deb") and not Game.has("deb_called"):
+		main.hud.set_hold(eaves_t / 1.5, "Садишься поближе к Рэю...")
+		if eaves_t > 1.0 and npcs.has("deb") and not Game.has("deb_called"):
 			Game.set_flag("deb_called"); npcs.deb.say("Декс! Мы тут!")
-		if eaves_t >= 9.0:
+		if eaves_t >= 1.5:
 			main.hud.set_hold(-1)
 			eaves_t = 0
-			main.open_dialog("confession", Callable())
+			main.open_mg("eaves", {}, func(res: Dictionary):
+				Game.advance(25)
+				if res.get("ok", false):
+					main.open_dialog("confession", Callable())
+				else:
+					Game.set_flag("eaves_fail_d%d" % Game.day)
+					if res.get("alert", 0.0) >= 1.0:
+						Game.add_suspicion(5, "Рэй заметил, что ты пялишься")
+						Game.add_trace("Рэй запомнил «парня из лаборатории», который пялился на него в «Тики»", 1)
+					Game.toast("Сегодня признания не будет. Он снова придёт в «Тики» в другой вечер.")
+				)
 	elif eaves_t > 0:
 		eaves_t = 0.0
 		main.hud.set_hold(-1)

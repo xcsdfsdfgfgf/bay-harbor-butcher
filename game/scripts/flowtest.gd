@@ -81,6 +81,8 @@ func run() -> void:
 	check(main.world.ray != null, "Рэй в офисе")
 	# ночь пн→вт: взлом дома Рэя днём во вторник
 	await goto("city", "rayhouse", 2, 12 * 60)
+	for k in main.world.npcs.keys():
+		if k.begins_with("civ"): main.world._rm_npc(k)
 	main.world._door(door("rayhouse"))
 	await wait(0.4)
 	var lp = top()
@@ -297,6 +299,33 @@ func run() -> void:
 	await wait(1.8)
 	check(got_s[0] != null and got_s[0].ok, "бухгалтерия: страховка найдена")
 	sl.queue_free()
+	# --- подслушивание
+	var got_e := [null]
+	var ea = load("res://scripts/mg_eaves.gd").new()
+	main.overlay.add_child(ea); await wait(0.05)
+	ea.done.connect(func(r): got_e[0] = r, CONNECT_ONE_SHOT)
+	ea.glance_in = 999.0
+	ea.tick = 999.0; ea.feed = []
+	ea._push("Пиво тёплое", true, false, false)
+	ea._push("Канал всё спрячет.", true, true, false)
+	ea._push("Полмиллиона. За тишину!", true, true, false)
+	for e in ea.feed:
+		if e.ray: ea._pick(e)
+	check(ea.memory.size() == 3 and ea.keys_known() == 2, "подслушивание: память 3, ключевых 2")
+	ea.ray_i = 99; ea.tick = 0.0
+	for i in 30:
+		if got_e[0] != null: break
+		await wait(0.2)
+	check(got_e[0] != null and got_e[0].ok, "подслушивание: признание засчитано")
+	ea.queue_free()
+	got_e[0] = null
+	var eb = load("res://scripts/mg_eaves.gd").new()
+	main.overlay.add_child(eb); await wait(0.05)
+	eb.done.connect(func(r): got_e[0] = r, CONNECT_ONE_SHOT)
+	eb.glance = 5.0; eb.tick = 999.0
+	await wait(3.6)
+	check(got_e[0] != null and not got_e[0].ok and got_e[0].alert >= 1.0, "подслушивание: Рэй заметил взгляд")
+	eb.queue_free()
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

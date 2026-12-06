@@ -155,8 +155,15 @@ func run() -> void:
 	await shot("bar_ray")
 	main.world.player.position = Vector2(368, 186)
 	await wait(2.5)
+	var ev = top_overlay()
+	if ev and ev.get("feed") != null:
+		ev._push("Канал всё спрячет.", true, true, false)
+		ev._push("Это моя песня!", false, false, false)
+		ev.warn = 0.3
+		await wait(0.1)
 	await shot("bar_eavesdrop")
-	await wait(8.0)
+	if ev and ev.get("feed") != null: ev.done.emit({"ok": true})
+	await wait(1.0)
 	await finish_dialog()
 	# дом Рэя ночью
 	await goto("rayhouse", "garage", 1 * 60, 2)

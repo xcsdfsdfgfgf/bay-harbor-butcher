@@ -10,6 +10,7 @@ const MG := {
 	"lockpick": preload("res://scripts/mg_lockpick.gd"),
 	"struggle": preload("res://scripts/mg_struggle.gd"),
 	"search": preload("res://scripts/mg_search.gd"),
+	"eaves": preload("res://scripts/mg_eaves.gd"),
 	"ritual": preload("res://scripts/mg_ritual.gd"),
 	"boat": preload("res://scripts/mg_boat.gd"),
 }
