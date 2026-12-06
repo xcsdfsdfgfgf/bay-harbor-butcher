@@ -1,0 +1,765 @@
+extends Node2D
+## Мир: карта, коллизии, свет, NPC по расписанию, свидетели, взаимодействия.
+
+const ActorScript := preload("res://scripts/actor.gd")
+
+var main: Node
+var map_id := ""
+var spawn_name := ""
+var md := {}
+var map_size := Vector2.ZERO
+var actors: Node2D
+var player
+var cam: Camera2D
+var cmod: CanvasModulate
+var light_sprite: Sprite2D
+var deco: Node2D
+var npcs := {}
+var ray = null
+var patrol = null
+var active := true
+var hold_id := ""
+var hold_t := 0.0
+var hold_need := 1.0
+var hold_label := ""
+var sync_t := 0.0
+var step_t := 0.0
+var ray_wake_t := 0.0
+var ray_wary_t := 0.0
+var ray_awake_override := false
+var eaves_t := 0.0
+var cur_target := {}
+var noise := 0.0
+var doakes_pen_t := 0.0
+
+class Patrol extends Node2D:
+	var pts: Array = []
+	var i := 0
+	var spd := 62.0
+	var heading := Vector2.RIGHT
+	var t := 0.0
+	func _process(delta: float) -> void:
+		t += delta
+		if pts.is_empty(): return
+		var tgt: Vector2 = pts[i]
+		var v := tgt - position
+		if v.length() < 3.0:
+			i = (i + 1) % pts.size()
+		else:
+			heading = heading.lerp(v.normalized(), 0.2).normalized()
+			position += v.normalized() * spd * delta
+		queue_redraw()
+	func _draw() -> void:
+		var ang := heading.angle()
+		draw_set_transform(Vector2.ZERO, ang, Vector2.ONE)
+		var cone := PackedVector2Array([Vector2(8, -3), Vector2(90, -28), Vector2(90, 28), Vector2(8, 3)])
+		draw_colored_polygon(cone, Color(1, 0.95, 0.75, 0.10))
+		draw_rect(Rect2(-9, -5, 18, 10), Color("15172a"))
+		draw_rect(Rect2(-3, -5, 7, 10), Color("f7f3e6"))
+		draw_rect(Rect2(-6, -4, 3, 8), Color("21263f"))
+		var on := int(t * 6) % 2 == 0
+		draw_rect(Rect2(0, -4, 2, 3), Color("c0461f") if on else Color("4063b2"))
+		draw_rect(Rect2(0, 1, 2, 3), Color("4063b2") if on else Color("c0461f"))
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	func can_see(p: Vector2) -> bool:
+		var v := p - position
+		if v.length() > 95.0 * Game.diff_mult("vision"): return false
+		return rad_to_deg(abs(heading.angle_to(v))) < 22.0
+
+func setup(m: Node, id: String, spawn: String) -> void:
+	main = m; map_id = id; spawn_name = spawn
+
+func _ready() -> void:
+	var f := FileAccess.open("res://assets/maps/%s.json" % map_id, FileAccess.READ)
+	md = JSON.parse_string(f.get_as_text())
+	map_size = Vector2(md.size[0], md.size[1])
+	var bg := Sprite2D.new(); bg.texture = load("res://assets/maps/%s.png" % map_id); bg.centered = false; add_child(bg)
+	deco = Node2D.new(); add_child(deco)
+	actors = Node2D.new(); actors.y_sort_enabled = true; add_child(actors)
+	var ov := Sprite2D.new(); ov.texture = load("res://assets/maps/%s_over.png" % map_id); ov.centered = false; ov.z_index = 40; add_child(ov)
+	var body := StaticBody2D.new(); body.collision_layer = 1; body.collision_mask = 0; add_child(body)
+	for s in md.solids:
+		var cs := CollisionShape2D.new(); var r := RectangleShape2D.new()
+		r.size = Vector2(s[2], s[3]); cs.shape = r; cs.position = Vector2(s[0] + s[2] / 2.0, s[1] + s[3] / 2.0)
+		body.add_child(cs)
+	cmod = CanvasModulate.new(); add_child(cmod)
+	var ll := CanvasLayer.new(); ll.layer = 1; ll.follow_viewport_enabled = true; add_child(ll)
+	light_sprite = Sprite2D.new(); light_sprite.texture = load("res://assets/maps/%s_lights.png" % map_id); light_sprite.centered = false
+	var mat := CanvasItemMaterial.new(); mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD; light_sprite.material = mat
+	ll.add_child(light_sprite)
+	# игрок
+	player = ActorScript.new(); player.setup("dexter", "player"); player.collision_layer = 4
+	var sp: Array = md.spawns.get(spawn_name, md.spawns.values()[0])
+	player.position = Vector2(sp[0], sp[1])
+	actors.add_child(player)
+	cam = Camera2D.new(); add_child(cam); cam.make_current()
+	cam.position_smoothing_enabled = true; cam.position_smoothing_speed = 9.0
+	_cam_update(true)
+	_draw_room_state()
+	_sync_npcs(true)
+	_update_light()
+	_on_enter()
+
+func _on_enter() -> void:
+	match map_id:
+		"apt": Game.mono("apt_first")
+		"city":
+			Game.mono("night_first" if Game.is_night() else "city_first")
+			if Game.doakes_active():
+				_spawn_doakes()
+		"lab":
+			Game.mono("metro_first")
+			main.lab_arrival()
+		"bar": Game.mono("bar_first")
+		"carwash": Game.mono("carwash_first")
+		"abandoned":
+			Game.mono("abandoned_first")
+			if npcs.has("squatter"):
+				Game.mono("squatter")
+		"rayhouse": Game.mono("rayhouse_first")
+
+# ------------------------------------------------------------------ камера/свет
+func _cam_update(snap := false) -> void:
+	var vs := Vector2(480, 270)
+	var p: Vector2 = player.position + Vector2(0, -8)
+	var c := p
+	c.x = map_size.x / 2.0 if map_size.x <= vs.x else clampf(p.x, vs.x / 2, map_size.x - vs.x / 2)
+	c.y = map_size.y / 2.0 if map_size.y <= vs.y else clampf(p.y, vs.y / 2, map_size.y - vs.y / 2)
+	cam.position = c
+	if snap: cam.reset_smoothing()
+
+func _update_light() -> void:
+	var nf := Game.night_factor()
+	if map_id == "city":
+		var day := Color(1, 1, 1)
+		var dusk := Color(1.0, 0.78, 0.62)
+		var night := Color(0.30, 0.34, 0.56)
+		var c: Color
+		if nf < 0.5: c = day.lerp(dusk, nf * 2.0)
+		else: c = dusk.lerp(night, (nf - 0.5) * 2.0)
+		cmod.color = c
+		light_sprite.modulate = Color(1, 1, 1, clampf(nf * 1.2, 0, 1))
+	else:
+		var dark := 0.72 if map_id in ["abandoned", "rayhouse"] else 0.85
+		cmod.color = Color(1, 1, 1).lerp(Color(dark, dark, dark * 1.08), nf)
+		light_sprite.modulate = Color(1, 1, 1, 0.35 + 0.65 * nf)
+		if map_id == "abandoned" and Game.room_ready():
+			light_sprite.modulate.a = 1.0
+
+# ------------------------------------------------------------------ комната (плёнка)
+func _draw_room_state() -> void:
+	for c in deco.get_children(): c.queue_free()
+	if map_id != "abandoned": return
+	for it in md.interacts:
+		if str(it.id).begins_with("wrap") and Game.wraps.has(it.id):
+			var r: Array = it.rect
+			var poly := Polygon2D.new()
+			poly.polygon = PackedVector2Array([Vector2(r[0] - 6, r[1] - 4), Vector2(r[0] + r[2] + 6, r[1] - 8), Vector2(r[0] + r[2] + 8, r[1] + r[3] + 6), Vector2(r[0] - 8, r[1] + r[3] + 4)])
+			poly.color = Color(0.92, 0.95, 1.0, 0.45)
+			deco.add_child(poly)
+	if Game.room_ready():
+		var t: Array = md.points.table
+		var tb := ColorRect.new(); tb.color = UI.STONE; tb.position = Vector2(t[0] - 24, t[1] - 8); tb.size = Vector2(48, 16); deco.add_child(tb)
+		var tt := ColorRect.new(); tt.color = UI.CREAM; tt.position = Vector2(t[0] - 24, t[1] - 8); tt.size = Vector2(48, 3); deco.add_child(tt)
+	if Game.has("photos_up"):
+		for i in 4:
+			var ph := ColorRect.new(); ph.color = UI.CREAM; ph.position = Vector2(184 + i * 12, 30); ph.size = Vector2(8, 10); deco.add_child(ph)
+			var pi := ColorRect.new(); pi.color = UI.STONE; pi.position = Vector2(185 + i * 12, 31); pi.size = Vector2(6, 6); deco.add_child(pi)
+
+# ------------------------------------------------------------------ NPC
+func _mk_npc(key: String, sprite_name: String, pos: Vector2) -> Node:
+	var a = ActorScript.new(); a.setup(sprite_name, key); a.position = pos; a.speed = 30.0
+	a.collision_layer = 2; a.collision_mask = 0
+	actors.add_child(a); npcs[key] = a
+	return a
+
+func _rm_npc(key: String) -> void:
+	if npcs.has(key):
+		npcs[key].queue_free(); npcs.erase(key)
+		if key == "ray": ray = null
+
+func _pt(name: String) -> Vector2:
+	if not md.points.has(name): return player.position if player else Vector2.ZERO
+	var p: Array = md.points[name]
+	return Vector2(p[0], p[1])
+
+func _path_pos(pts: Array, t: float) -> Vector2:
+	var total := 0.0
+	var segs: Array = []
+	for i in pts.size() - 1:
+		var a := Vector2(pts[i][0], pts[i][1]); var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+		segs.append([a, b, a.distance_to(b)]); total += a.distance_to(b)
+	var d := clampf(t, 0, 1) * total
+	for s in segs:
+		if d <= s[2]:
+			return s[0].lerp(s[1], d / max(s[2], 0.001))
+		d -= s[2]
+	return Vector2(pts[-1][0], pts[-1][1])
+
+func _sync_npcs(first := false) -> void:
+	var want := {}
+	var st := Game.ray_state()
+	var m := Game.minute
+	var weekday := Game.day <= 5
+	match map_id:
+		"city":
+			if st.map == "city": want["ray"] = "ray"
+			var n := 6 if (m >= 7 * 60 and m < 18 * 60) else (4 if (m >= 18 * 60 and m < 22 * 60) else 2)
+			var keys := ["civ_a", "civ_b", "civ_c", "civ_d", "civ_e", "civ_f"]
+			for i in n: want["civ%d" % i] = keys[i]
+			if (m >= 22 * 60 or m < 5 * 60) and patrol == null:
+				_spawn_patrol()
+			elif not (m >= 22 * 60 or m < 5 * 60) and patrol != null:
+				patrol.queue_free(); patrol = null
+		"carwash":
+			if st.map == "carwash": want["ray"] = "ray"
+		"rayhouse":
+			if st.map == "rayhouse": want["ray"] = "ray"
+		"bar":
+			if m >= 12 * 60 or m < 3 * 60: want["bartender"] = "bartender"
+			if st.map == "bar": want["ray"] = "ray"
+			if m >= 19 * 60 or m < 2 * 60:
+				want["guest1"] = "civ3"; want["guest2"] = "civ5"; want["guest3"] = "civ6"
+			if Game.day == 4 and m >= 22 * 60 and m < 23 * 60 + 30 and Game.has("deb_invited") and not Game.has("deb_done"):
+				want["deb"] = "deb"
+		"lab":
+			if weekday and m >= 8 * 60 and m < 18 * 60:
+				want["deb"] = "deb"; want["masuka"] = "masuka"; want["laguerta"] = "laguerta"
+				if Game.day >= 2: want["doakes"] = "doakes"
+		"abandoned":
+			if Game.squatter_present() and not Game.has("squatter_gone"): want["squatter"] = "homeless"
+	# удалить лишних
+	for k in npcs.keys():
+		if k == "doakes_tail": continue
+		if not want.has(k): _rm_npc(k)
+	# создать недостающих
+	for k in want:
+		if npcs.has(k): continue
+		var pos: Vector2 = player.position
+		match k:
+			"ray":
+				pos = _ray_target(st)
+				ray = _mk_npc("ray", "ray", pos)
+				ray.speed = 40.0
+				ray.view_range = 64.0
+				ray.fov_deg = 100.0
+				ray.cone.visible = false
+				ray_awake_override = false
+			"bartender", "deb", "masuka", "laguerta", "doakes", "guest1", "guest2", "guest3", "squatter":
+				var pk: String = k if k != "squatter" else "squatter"
+				if md.points.has(pk): pos = _pt(pk)
+				var a = _mk_npc(k, want[k] if not want[k].begins_with("civ_") else "civ1", pos)
+				if k == "squatter": a.set_lying(true)
+				if k in ["bartender"]: a.face(0)
+				if k == "deb" and map_id == "bar": a.face(0)
+			_:
+				if k.begins_with("civ"):
+					var pts: Array = md.paths[want[k]]
+					var loop: Array = []
+					for p in pts: loop.append(Vector2(p[0], p[1]))
+					loop.append(loop[0])
+					var start_i := randi() % (loop.size() - 1)
+					var a = _mk_npc(k, "civ%d" % (randi() % 6 + 1), loop[start_i].lerp(loop[start_i + 1], randf()))
+					a.path = loop; a.path_i = start_i + 1
+					a.speed = randf_range(22, 32)
+					a.view_range = 70.0; a.fov_deg = 110.0
+	if ray:
+		ray.data["mode"] = st.mode
+
+func _ray_target(st: Dictionary) -> Vector2:
+	match st.mode:
+		"walk":
+			var fm := Game.fminute()
+			var t: float = st.t + (fm - floor(fm)) / 30.0
+			return _path_pos(md.paths[st.path], t)
+		"boat": return _pt("rayboat")
+		"work", "office_late": return _pt("ray")
+		"kitchen", "packing": return _pt("ray_kitchen")
+		"sofa": return _pt("ray_sofa")
+		"sleep": return _pt("ray_bed")
+		"booth": return _pt("ray")
+	return ray.position if ray else Vector2.ZERO
+
+func _spawn_patrol() -> void:
+	patrol = Patrol.new()
+	for p in md.paths.patrol: patrol.pts.append(Vector2(p[0], p[1]))
+	patrol.position = patrol.pts[randi() % patrol.pts.size()]
+	patrol.z_index = 5
+	add_child(patrol)
+
+func _spawn_doakes() -> void:
+	if npcs.has("doakes_tail"): return
+	var offs := [Vector2(0, 70), Vector2(0, -70), Vector2(70, 0), Vector2(-70, 0), Vector2(50, 50)]
+	var pos: Vector2 = player.position + offs[0]
+	var space := get_world_2d().direct_space_state
+	for o in offs:
+		var q := PhysicsPointQueryParameters2D.new(); q.position = player.position + o; q.collision_mask = 1
+		if space.intersect_point(q).is_empty():
+			pos = player.position + o; break
+	var d = _mk_npc("doakes_tail", "doakes", pos)
+	d.speed = 44.0; d.view_range = 170.0; d.fov_deg = 360.0
+	if not Game.has("doakes_met"):
+		Game.set_flag("doakes_met")
+		main.call_deferred("open_dialog", "doakes_first", Callable())
+	else:
+		d.say(["Я рядом, Морган.", "Куда собрался?", "Прогуляемся вместе."][randi() % 3])
+
+# ------------------------------------------------------------------ цикл
+func _physics_process(delta: float) -> void:
+	if not active:
+		player.walk(Vector2.ZERO, 0, delta)
+		return
+	var v := Input.get_vector("left", "right", "up", "down")
+	var sneaking := Input.is_action_pressed("sneak")
+	if hold_id != "": v = Vector2.ZERO
+	player.walk(v, 22.0 if sneaking else 52.0, delta)
+	noise = 0.0 if v.length() < 0.1 else (10.0 if sneaking else 48.0)
+	if v.length() > 0.1 and not sneaking:
+		step_t -= delta
+		if step_t <= 0:
+			step_t = 0.32
+			AudioMan.sfx("step", -20, randf_range(0.9, 1.1))
+	_npc_move(delta)
+
+func _npc_move(delta: float) -> void:
+	for k in npcs:
+		var a = npcs[k]
+		if k.begins_with("civ"):
+			if a.follow_path(delta):
+				a.path_i = 0
+		elif k == "doakes_tail":
+			var d: float = a.position.distance_to(player.position)
+			if d > 220:
+				_rm_npc("doakes_tail"); _spawn_doakes(); return
+			if d > 66:
+				a.walk((player.position - a.position).normalized(), 46.0 if d < 140 else 60.0, delta)
+			else:
+				a.walk(Vector2.ZERO, 0, delta); a.face_toward(player.position)
+	if ray and is_instance_valid(ray) and not ray.lying:
+		var st := Game.ray_state()
+		if st.map != map_id: return
+		var tgt := _ray_target(st)
+		var v: Vector2 = tgt - ray.position
+		if v.length() > 60:
+			ray.position = tgt
+		elif v.length() > 1.5:
+			ray.walk(v.normalized(), min(60.0, v.length() * 6.0), delta)
+		else:
+			ray.walk(Vector2.ZERO, 0, delta)
+			if ray_awake_override:
+				ray.face_toward(player.position)
+			else:
+				match st.mode:
+					"sofa", "work", "office_late": ray.face(3)
+					"booth": ray.face(1)
+					"boat": ray.face(0)
+		ray.set_lying(st.mode == "sleep" and not ray_awake_override)
+
+func _process(delta: float) -> void:
+	_cam_update()
+	if not active:
+		return
+	var threat := _threat_near()
+	var spd := 12.0 if (Input.is_action_pressed("wait") and not threat) else 1.0
+	Game.tick(delta, spd)
+	sync_t -= delta
+	if sync_t <= 0:
+		sync_t = 0.25
+		_sync_npcs()
+		_update_light()
+		_learn()
+		if Game.urge >= 90: Game.mono("urge90")
+		elif Game.urge >= 70: Game.mono("urge70")
+		if map_id == "city" and Game.doakes_active() and not npcs.has("doakes_tail"):
+			_spawn_doakes()
+		if map_id == "city" and not Game.doakes_active() and npcs.has("doakes_tail"):
+			_rm_npc("doakes_tail")
+		if map_id == "city":
+			for z in md.zones:
+				if z.id == "park" and _in_rect(player.position, z.rect): Game.mono("park_first")
+			if player.position.x > 1250 and player.position.y > 690: Game.mono("marina_first")
+	_ray_logic(delta)
+	_bar_logic(delta)
+	_squatter_logic()
+	_update_target()
+	_update_hold(delta)
+	# видимость конусов, когда крадёшься
+	var sneaking := Input.is_action_pressed("sneak")
+	if ray and is_instance_valid(ray):
+		ray.cone.visible = sneaking and not ray.lying
+
+func _threat_near() -> bool:
+	if npcs.has("doakes_tail") and npcs.doakes_tail.position.distance_to(player.position) < 140: return true
+	if ray and is_instance_valid(ray) and ray.position.distance_to(player.position) < 90 and map_id != "city": return true
+	return false
+
+func _learn() -> void:
+	if ray == null or not is_instance_valid(ray): return
+	if ray.position.distance_to(player.position) > 200: return
+	var st := Game.ray_state()
+	var mode: String = st.mode
+	if mode == "walk":
+		mode = "booth" if str(st.path).contains("bar") else ""
+	if mode != "" and (ray.lying or player.can_see(ray.position, 3.0) or map_id != "city"):
+		Game.learn_schedule(mode)
+
+# ------------------------------------------------------------------ логика Рэя
+func _ray_logic(delta: float) -> void:
+	if ray == null or not is_instance_valid(ray): return
+	var st := Game.ray_state()
+	var d: float = ray.position.distance_to(player.position)
+	var sleeping: bool = st.mode == "sleep" and not ray_awake_override
+	var trespass: bool = map_id == "rayhouse" or (map_id == "carwash" and st.mode == "office_late" and Game.has("cw_open_d%d" % Game.day))
+	if sleeping:
+		if noise > 20 and d < 60:
+			ray_wake_t += delta
+			if ray_wake_t > 0.9:
+				ray_awake_override = true
+				ray.set_lying(false)
+				ray.say("Кто здесь?!")
+				AudioMan.sfx("sting", -6)
+		else:
+			ray_wake_t = max(0.0, ray_wake_t - delta * 0.5)
+		return
+	var sees: bool = ray.can_see(player.position)
+	if trespass and sees and not Game.has("ray_alarm_now"):
+		Game.set_flag("ray_alarm_now")
+		AudioMan.sfx("sting")
+		main.ray_alarm()
+		return
+	if map_id == "city" and Game.is_night() and sees and d < 34 and Input.is_action_pressed("sneak"):
+		ray_wary_t += delta
+		if ray_wary_t > 1.5:
+			ray_wary_t = -6.0
+			ray.say("Эй! Ты чего за мной крадёшься?!")
+			Game.add_suspicion(4, "")
+			if Game.has("ray_wary"):
+				Game.set_flag("ray_alert"); Game.mono("ray_alert")
+				Game.add_trace("Рэй заметил, что Декстер следит за ним ночью", 2)
+			Game.set_flag("ray_wary")
+
+func ray_capture_prompt() -> String:
+	if ray == null or not is_instance_valid(ray) or ray.lying and not (Game.ray_state().mode == "sleep"): return ""
+	var d: float = ray.position.distance_to(player.position)
+	if d > (21.0 if ray.lying else 15.0): return ""
+	if Game.ray_state().mode in ["work"] and map_id == "carwash": return ""
+	var sees: bool = ray.can_see(player.position)
+	if sees and not ray.lying:
+		return "E — напасть (он тебя видит)"
+	return "E — укол транквилизатора"
+
+func do_capture() -> void:
+	if not Game.has("has_kit"):
+		Game.mono("no_kit", true); return
+	var sees: bool = ray.can_see(player.position) and not ray.lying
+	if sees:
+		main.open_struggle(func(ok: bool):
+			if ok: _captured()
+			else: _ray_escape()
+			)
+	else:
+		_captured()
+
+func _captured() -> void:
+	AudioMan.sfx("inject")
+	ray.set_lying(true)
+	ray.face(0)
+	Game.set_flag("ray_captured")
+	Game.clear_flag("ray_alarm_now")
+	var w := witnesses()
+	for who in w:
+		Game.add_suspicion(18, "Свидетель: " + who)
+		Game.add_trace("%s видел, как Декстер уносил человека" % who, 3)
+	if w.size() > 0:
+		Game.harry(Data.HARRY.capture_public)
+	if npcs.has("doakes_tail"):
+		Game.add_suspicion(45, "Доакс видел захват")
+		Game.add_trace("Доакс видел, как Декстер грузил что-то тяжёлое в багажник", 3)
+	Game.mono("capture", true)
+	main.on_captured()
+
+func _ray_escape() -> void:
+	Game.clear_flag("ray_alarm_now")
+	Game.set_flag("ray_alert")
+	Game.add_suspicion(25, "Рэй вырвался")
+	Game.add_trace("Рэй Кастильо вырвался и видел лицо Декстера", 3)
+	Game.mono("ray_alert", true)
+	_rm_npc("ray")
+	if map_id != "city":
+		main.change_map("city", map_id if map_id != "carwash" else "carwash")
+
+func witnesses() -> Array:
+	var out := []
+	for k in npcs:
+		if k == "ray": continue
+		var a = npcs[k]
+		if k.begins_with("civ") and a.can_see(player.position, 1.3):
+			out.append("Прохожий")
+		elif k == "doakes_tail" and a.can_see(player.position):
+			out.append("Доакс")
+		elif k in ["bartender", "guest1", "guest2", "guest3", "deb"] and a.position.distance_to(player.position) < 90:
+			out.append({"bartender": "Бармен", "deb": "Деб"}.get(k, "Посетитель"))
+	if patrol and patrol.can_see(player.position):
+		out.append("Патруль")
+	return out
+
+# ------------------------------------------------------------------ бар
+func _bar_logic(delta: float) -> void:
+	if map_id != "bar": return
+	var in_zone := false
+	for z in md.zones:
+		if z.id == "ray_booth" and _in_rect(player.position, z.rect): in_zone = true
+	if ray and is_instance_valid(ray) and Game.ray_state().mode == "booth" and not Game.has_clue("confession") and in_zone:
+		eaves_t += delta
+		main.hud.set_hold(eaves_t / 9.0, "Подслушиваешь Рэя...")
+		if eaves_t > 4.0 and npcs.has("deb") and not Game.has("deb_called"):
+			Game.set_flag("deb_called"); npcs.deb.say("Декс! Мы тут!")
+		if eaves_t >= 9.0:
+			main.hud.set_hold(-1)
+			eaves_t = 0
+			main.open_dialog("confession", Callable())
+	elif eaves_t > 0:
+		eaves_t = 0.0
+		main.hud.set_hold(-1)
+
+func _squatter_logic() -> void:
+	if map_id != "abandoned" or not npcs.has("squatter"): return
+	var s = npcs.squatter
+	if s.lying and noise > 20 and s.position.distance_to(player.position) < 70:
+		s.set_lying(false); s.face_toward(player.position)
+		main.open_dialog("squatter", func():
+			if Game.has("squatter_gone"): _rm_npc("squatter")
+			)
+
+# ------------------------------------------------------------------ взаимодействия
+func _in_rect(p: Vector2, r: Array, pad := 0.0) -> bool:
+	return p.x >= r[0] - pad and p.x <= r[0] + r[2] + pad and p.y >= r[1] - pad and p.y <= r[1] + r[3] + pad
+
+func _update_target() -> void:
+	cur_target = {}
+	var p: Vector2 = player.position
+	var cp := ray_capture_prompt()
+	if cp != "":
+		cur_target = {"kind": "capture", "label": cp.trim_prefix("E — ")}
+	elif map_id == "carwash" and ray and is_instance_valid(ray) and Game.ray_state().mode == "work" and ray.position.distance_to(p) < 22:
+		cur_target = {"kind": "npc", "id": "ray_talk", "label": "Поговорить с Рэем"}
+	elif map_id == "bar" and npcs.has("deb") and npcs.deb.position.distance_to(p) < 22:
+		cur_target = {"kind": "npc", "id": "deb", "label": "Подсесть к Деб"}
+	elif map_id == "lab" and Game.day <= 5 and Game.minute >= 8 * 60 and Game.minute < 18 * 60 and _near_npc(p) != "":
+		var who := _near_npc(p)
+		cur_target = {"kind": "npc", "id": "lab_" + who, "label": "Поговорить: " + Data.NAMES.get(who, who)}
+	else:
+		for it in md.interacts:
+			if _in_rect(p, it.rect, 4):
+				cur_target = {"kind": "interact", "id": it.id, "label": it.label}; break
+		if cur_target.is_empty():
+			for d in md.doors:
+				if _in_rect(p, d.rect, 6):
+					cur_target = {"kind": "door", "id": d.id, "label": d.label, "door": d}; break
+	if hold_id != "":
+		main.hud.set_prompt("")
+	elif not cur_target.is_empty():
+		main.hud.set_prompt("E — " + cur_target.label)
+	else:
+		main.hud.set_prompt("")
+
+func _near_npc(p: Vector2) -> String:
+	for k in ["deb", "masuka", "laguerta", "doakes"]:
+		if npcs.has(k) and npcs[k].position.distance_to(p) < 20: return k
+	return ""
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not active: return
+	if event.is_action_pressed("interact"):
+		if cur_target.is_empty():
+			if main.hud.skip_mono(): get_viewport().set_input_as_handled()
+			return
+		get_viewport().set_input_as_handled()
+		match cur_target.kind:
+			"capture": do_capture()
+			"npc": _talk(cur_target.id)
+			"interact": _interact(cur_target.id)
+			"door": _door(cur_target.door)
+
+func _talk(id: String) -> void:
+	match id:
+		"ray_talk":
+			if Game.has("ray_talked"):
+				ray.say(["Машину мыть будешь или нет?", "Чего опять?", "Занят я."][randi() % 3]); return
+			Game.set_flag("ray_talked")
+			main.open_dialog("ray_carwash", Callable())
+		"deb": main.open_dialog("deb_bar", func(): _rm_npc("deb"))
+		_:
+			var who := id.trim_prefix("lab_")
+			var lines := {
+				"deb": ["Декс, не сейчас, я пытаюсь выглядеть занятой.", "Лагуэрта опять смотрит. Улыбайся.", "Пончик будешь? Масука опять притащил."],
+				"masuka": ["Брызги, кровь, кишки — понедельник удался!", "Декстер, ты когда-нибудь думал, сколько литров в человеке? Я — постоянно.", "Если что, я тебя не видел. Я никогда никого не вижу. Кроме трупов."],
+				"laguerta": ["Морган, отчёт к вечеру.", "Работайте, Морган. Улыбки — потом.", "Кастильо... Не напоминайте мне об этом деле."],
+				"doakes": ["Чего уставился, лабораторная крыса?", "Я слежу за тобой, Морган.", "Улыбнись ещё раз. Давай."],
+			}
+			npcs[who].say(lines[who][randi() % 3], 3.0)
+			if who == "doakes": Game.add_suspicion(1, "")
+
+func _interact(id: String) -> void:
+	match map_id:
+		"apt":
+			match id:
+				"bed": main.do_sleep()
+				"kit":
+					if Game.has("has_kit"): Game.mono("kit_have", true)
+					else:
+						Game.set_flag("has_kit"); Game.mono("kit_take", true); AudioMan.sfx("plastic")
+				"slides": Game.mono("slides", true)
+				"fridge": Game.mono("fridge", true)
+				"tv": Game.mono("tv", true)
+		"lab":
+			match id:
+				"archive": main.open_archive()
+				"spatter": main.lab_task("spatter")
+				"typing": main.lab_task("typing")
+				"coffee": Game.toast("Кофе из автомата. На вкус как отчёт о вскрытии."); Game.advance(5)
+		"carwash":
+			match id:
+				"ledger":
+					if ray and is_instance_valid(ray): ray.say("Эй, это не для тебя!"); return
+					if Game.has_clue("insurance"): Game.toast("Бухгалтерия уже изучена."); return
+					_start_hold("ledger", 1.6, "Листаешь бумаги...")
+				"safe": Game.toast("Сейф. Код не знаю, деньги меня не интересуют.")
+		"rayhouse":
+			match id:
+				"closet":
+					if Game.has_clue("ring"): Game.toast("В шкафу больше ничего."); return
+					_start_hold("closet", 1.4, "Обыскиваешь шкаф...")
+				"trunk":
+					if Game.has("has_sample"): Game.toast("Образец уже взят."); return
+					_start_hold("trunk", 1.8, "Берёшь образец...")
+				"tvray": Game.toast("Спортивный канал. Рэй ставит на «Долфинс».")
+		"bar":
+			match id:
+				"bartender":
+					if npcs.has("bartender"): main.open_dialog("bartender", Callable())
+		"abandoned":
+			if id.begins_with("wrap"):
+				if Game.wraps.has(id): Game.toast("Здесь уже плёнка."); return
+				if not Game.has("has_kit"): Game.mono("no_kit", true); return
+				if npcs.has("squatter") and npcs.squatter.lying:
+					npcs.squatter.set_lying(false); _squatter_logic_force(); return
+				_start_hold(id, 2.0, "Натягиваешь плёнку...")
+			elif id == "photos":
+				if Game.has("photos_up"): Game.toast("Фото уже на стене."); return
+				if not Game.has_clue("photo_elena"): Game.toast("Нужны фото жертвы. Они есть в полицейском архиве."); return
+				if not Game.room_ready(): Game.toast("Сначала плёнка."); return
+				Game.set_flag("photos_up"); Game.mono("photos_up", true); AudioMan.sfx("plastic"); _draw_room_state()
+		"city":
+			match id:
+				"car": main.open_travel()
+				"boat":
+					if Game.bags > 0 and not Game.has("bags_dumped"):
+						main.start_boat()
+					else:
+						Game.mono("marina_first", true)
+
+func _squatter_logic_force() -> void:
+	main.open_dialog("squatter", func():
+		if Game.has("squatter_gone"): _rm_npc("squatter")
+		)
+
+func _start_hold(id: String, need: float, label: String) -> void:
+	hold_id = id; hold_t = 0.0; hold_need = need; hold_label = label
+	if id.begins_with("wrap"): AudioMan.sfx("plastic")
+
+func _update_hold(delta: float) -> void:
+	if hold_id == "": return
+	if not Input.is_action_pressed("interact"):
+		hold_id = ""; main.hud.set_hold(-1); return
+	hold_t += delta
+	main.hud.set_hold(hold_t / hold_need, hold_label)
+	if hold_t >= hold_need:
+		var id := hold_id
+		hold_id = ""; main.hud.set_hold(-1)
+		_hold_done(id)
+
+func _hold_done(id: String) -> void:
+	match id:
+		"ledger":
+			Game.add_clue("insurance"); Game.mono("ledger", true); Game.advance(10)
+		"closet":
+			Game.add_clue("ring"); Game.mono("ring_found", true); Game.advance(5)
+		"trunk":
+			Game.set_flag("has_sample"); Game.mono("sample_taken", true); Game.advance(8)
+			Game.toast("Образец нужно проверить на анализаторе в лаборатории.")
+		_:
+			if id.begins_with("wrap"):
+				Game.wraps[id] = true; Game.advance(8); AudioMan.sfx("plastic")
+				Game.toast("Плёнка: %d/6" % Game.wrap_count())
+				_draw_room_state()
+				if Game.room_ready():
+					Game.mono("wrap_done", true); _update_light()
+					if Game.has_clue("photo_elena"): Game.toast("Можно повесить фото Элены над столом.")
+
+# ------------------------------------------------------------------ двери
+func _door(d: Dictionary) -> void:
+	var to: String = d.to
+	if to == "rita":
+		if Game.day == 3 and Game.minute >= 19 * 60 + 15 and Game.minute < 21 * 60 + 30 and Game.has("rita_invited") and not Game.has("rita_done"):
+			main.open_dialog("rita", func(): Game.advance(90))
+		elif Game.has("rita_done"):
+			Game.toast("Свет в окнах. Дети уже спят.")
+		else:
+			Game.toast("У Риты тихо. Ужин — в среду в 19:30." if Game.has("rita_invited") else "Дом Риты. Не сейчас.")
+		return
+	if to == "city":
+		if map_id == "bar" and d.id == "exit_back" and npcs.size() >= 0 and Game.doakes_active():
+			Game.set_flag("lost_doakes"); Game.mono("doakes_lost", true)
+		main.change_map("city", d.spawn)
+		return
+	# вход в здания из города
+	if to == "bar" and not (Game.minute >= 12 * 60 or Game.minute < 3 * 60):
+		Game.toast("«Тики» закрыт. Открываются в полдень."); return
+	var protected_entry := false
+	if to == "rayhouse":
+		protected_entry = true
+		if not Game.has("rh_open_d%d" % Game.day):
+			_lockpick(d, 2, "rh_open_d%d" % Game.day); return
+	if to == "carwash" and not Game.building_open("carwash"):
+		protected_entry = true
+		if not Game.has("cw_open_d%d" % Game.day):
+			_lockpick(d, 1, "cw_open_d%d" % Game.day); return
+	if to == "abandoned": protected_entry = true
+	if protected_entry: _doakes_check(to)
+	main.change_map(to, d.spawn)
+
+func _doakes_check(to: String) -> void:
+	if npcs.has("doakes_tail") and npcs.doakes_tail.can_see(player.position):
+		Game.add_suspicion(22, "Доакс видел, куда ты вошёл")
+		Game.add_trace("Доакс видел, как Декстер ночью входил: %s" % {"rayhouse": "в дом Кастильо", "carwash": "на мойку Кастильо", "abandoned": "в заброшенный дом"}.get(to, to), 2)
+		Game.set_flag("doakes_saw_any")
+		Game.harry(Data.HARRY.doakes)
+
+func _lockpick(d: Dictionary, diff: int, flag: String) -> void:
+	var w := witnesses()
+	var go := func():
+		for who in w:
+			Game.add_suspicion(10, "%s видел взлом" % who)
+			Game.add_trace("%s видел, как Декстер вскрывал замок (%s)" % [who, d.label], 2)
+		_doakes_check(d.to)
+		main.open_lockpick(diff, func(ok: bool, loud: float):
+			Game.advance(6)
+			if loud > 0.6:
+				Game.add_suspicion(5, "Шум у двери")
+				Game.add_trace("Соседи слышали возню у двери: %s" % d.label, 1)
+			if ok:
+				Game.set_flag(flag)
+				main.change_map(d.to, d.spawn)
+			)
+	if w.size() > 0:
+		main.confirm("Тебя видят (%s). Всё равно вскрывать?" % ", ".join(w), go)
+	else:
+		go.call()
+
+func set_active(v: bool) -> void:
+	active = v
+	if not v:
+		main.hud.set_prompt("")
+		hold_id = ""
+		main.hud.set_hold(-1)

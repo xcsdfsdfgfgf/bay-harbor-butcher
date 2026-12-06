@@ -1,0 +1,192 @@
+extends Control
+## HUD: время, шкалы, стёкла кодекса, подсказка, монологи, тосты, прогресс удержания, виньетка.
+
+var time_lbl: Label
+var goal_lbl: Label
+var bars := {}
+var slides: Array[TextureRect] = []
+var prompt_lbl: Label
+var mono_panel: PanelContainer
+var mono_port: TextureRect
+var mono_name: Label
+var mono_text: RichTextLabel
+var mono_queue: Array = []
+var mono_timer := 0.0
+var mono_chars := 0.0
+var toast_box: VBoxContainer
+var hold_bar: ProgressBar
+var hold_lbl: Label
+var vignette: ColorRect
+var sneak_lbl: Label
+var wait_lbl: Label
+
+func _ready() -> void:
+	UI.full(self)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# виньетка (пассажир)
+	vignette = ColorRect.new(); UI.full(vignette); vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nuniform float amount = 0.0;\nuniform vec4 tint : source_color = vec4(0.55,0.03,0.06,1.0);\nvoid fragment(){ vec2 d = UV - vec2(0.5); float v = smoothstep(0.25, 0.75, length(d*vec2(1.0,1.2))); COLOR = vec4(tint.rgb, v*amount); }"
+	var mat := ShaderMaterial.new(); mat.shader = sh
+	vignette.material = mat
+	add_child(vignette)
+
+	# время
+	var tp := UI.panel(Color(UI.INK, 0.82))
+	tp.position = Vector2(4, 4)
+	add_child(tp)
+	var tv := VBoxContainer.new(); tv.add_theme_constant_override("separation", 0); tp.add_child(tv)
+	time_lbl = UI.label("", 10, UI.CREAM, true); tv.add_child(time_lbl)
+	goal_lbl = UI.label("", 7, UI.SAND); tv.add_child(goal_lbl)
+
+	# шкалы
+	var mp := UI.panel(Color(UI.INK, 0.82))
+	mp.position = Vector2(480 - 118, 4)
+	mp.custom_minimum_size = Vector2(114, 0)
+	add_child(mp)
+	var mv := VBoxContainer.new(); mv.add_theme_constant_override("separation", 1); mp.add_child(mv)
+	for k in [["susp", "Подозрение", UI.BLUE], ["urge", "Пассажир", UI.BLOOD], ["mask", "Маска", UI.TEAL]]:
+		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 3)
+		var l := UI.label(k[1], 7, UI.SAND); l.custom_minimum_size = Vector2(46, 0); row.add_child(l)
+		var pb := ProgressBar.new(); pb.show_percentage = false; pb.custom_minimum_size = Vector2(58, 6)
+		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var bg := StyleBoxFlat.new(); bg.bg_color = Color(UI.DARK, 0.9)
+		var fg := StyleBoxFlat.new(); fg.bg_color = k[2]
+		pb.add_theme_stylebox_override("background", bg); pb.add_theme_stylebox_override("fill", fg)
+		row.add_child(pb); mv.add_child(row); bars[k[0]] = pb
+	var sr := HBoxContainer.new(); sr.add_theme_constant_override("separation", 2)
+	var cl := UI.label("Кодекс", 7, UI.SAND); cl.custom_minimum_size = Vector2(46, 0); sr.add_child(cl)
+	for i in 3:
+		var t := TextureRect.new(); t.texture = load("res://assets/ui/slide.png"); t.stretch_mode = TextureRect.STRETCH_KEEP
+		sr.add_child(t); slides.append(t)
+	mv.add_child(sr)
+
+	# подсказки снизу
+	prompt_lbl = UI.label("", 9, UI.CREAM, true)
+	prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_lbl.position = Vector2(0, 204); prompt_lbl.size = Vector2(480, 12)
+	prompt_lbl.add_theme_color_override("font_outline_color", UI.INK); prompt_lbl.add_theme_constant_override("outline_size", 4)
+	add_child(prompt_lbl)
+	sneak_lbl = UI.label("крадёшься", 7, UI.TEAL); sneak_lbl.position = Vector2(6, 255); add_child(sneak_lbl); sneak_lbl.visible = false
+	wait_lbl = UI.label("ожидание ×12", 7, UI.YELLOW); wait_lbl.position = Vector2(60, 255); add_child(wait_lbl); wait_lbl.visible = false
+
+	# прогресс удержания
+	hold_bar = ProgressBar.new(); hold_bar.show_percentage = false
+	hold_bar.position = Vector2(190, 186); hold_bar.size = Vector2(100, 7)
+	var hb_bg := StyleBoxFlat.new(); hb_bg.bg_color = Color(UI.INK, 0.9); hb_bg.border_color = UI.CREAM; hb_bg.set_border_width_all(1)
+	var hb_fg := StyleBoxFlat.new(); hb_fg.bg_color = UI.CREAM
+	hold_bar.add_theme_stylebox_override("background", hb_bg); hold_bar.add_theme_stylebox_override("fill", hb_fg)
+	hold_bar.visible = false; add_child(hold_bar)
+	hold_lbl = UI.label("", 7, UI.CREAM); hold_lbl.position = Vector2(190, 176); hold_lbl.size = Vector2(100, 10)
+	hold_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hold_lbl.visible = false; add_child(hold_lbl)
+
+	# монолог
+	mono_panel = UI.panel(Color(UI.INK, 0.93), UI.STONE)
+	mono_panel.position = Vector2(40, 218); mono_panel.custom_minimum_size = Vector2(400, 46); mono_panel.size = Vector2(400, 46)
+	var mh := HBoxContainer.new(); mh.add_theme_constant_override("separation", 6); mono_panel.add_child(mh)
+	mono_port = TextureRect.new(); mono_port.custom_minimum_size = Vector2(36, 36); mono_port.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mono_port.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; mh.add_child(mono_port)
+	var mvb := VBoxContainer.new(); mvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mvb.add_theme_constant_override("separation", 0); mh.add_child(mvb)
+	mono_name = UI.label("", 7, UI.TAN, true); mvb.add_child(mono_name)
+	mono_text = UI.rich("", 8); mono_text.custom_minimum_size = Vector2(340, 0); mvb.add_child(mono_text)
+	mono_panel.visible = false; add_child(mono_panel)
+
+	toast_box = VBoxContainer.new(); toast_box.position = Vector2(300, 64); toast_box.size = Vector2(176, 100)
+	toast_box.alignment = BoxContainer.ALIGNMENT_BEGIN; toast_box.add_theme_constant_override("separation", 2)
+	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(toast_box)
+
+	Game.changed.connect(refresh)
+	Game.mono_requested.connect(show_mono)
+	Game.toast_requested.connect(toast)
+	refresh()
+
+func refresh() -> void:
+	time_lbl.text = Game.day_str()
+	bars.susp.value = Game.suspicion
+	bars.urge.value = Game.urge
+	bars.mask.value = Game.mask
+	for i in 3:
+		slides[i].texture = load("res://assets/ui/slide.png") if i < Game.code_marks else load("res://assets/ui/slide_empty.png")
+	goal_lbl.text = _goal()
+	var u := Game.urge
+	(vignette.material as ShaderMaterial).set_shader_parameter("amount", clampf((u - 55.0) / 45.0, 0.0, 1.0) * 0.85)
+
+func _goal() -> String:
+	if Game.has("ray_dead"):
+		if Game.bags > 0 and not Game.has("bags_dumped"):
+			return "Цель: утопить мешки в Гольфстриме (лодка в марине)"
+		return "Цель: домой, спать. Неделя окончена"
+	var p := Game.proof_count()
+	var s := "Цель: Рэй Кастильо · доказательства: %d (нужно 2)" % p
+	if Game.room_ready():
+		s += " · комната готова"
+	else:
+		s += " · комната %d/6" % Game.wrap_count()
+	return s
+
+func set_prompt(t: String) -> void:
+	prompt_lbl.text = t
+
+func set_hold(v: float, label := "") -> void:
+	hold_bar.visible = v >= 0.0
+	hold_lbl.visible = v >= 0.0
+	hold_bar.value = v * 100.0
+	hold_lbl.text = label
+
+func show_mono(text: String, who := "dexter") -> void:
+	mono_queue.append([text, who])
+	while mono_queue.size() > 2:
+		mono_queue.pop_front()
+	if not mono_panel.visible:
+		_next_mono()
+
+func _next_mono() -> void:
+	if mono_queue.is_empty():
+		mono_panel.visible = false
+		return
+	var m = mono_queue.pop_front()
+	mono_panel.visible = true
+	mono_port.texture = UI.portrait(m[1])
+	mono_name.text = Data.NAMES.get(m[1], "") + (" (мысли)" if m[1] == "dexter" else " (голос в голове)" if m[1] == "harry" else "")
+	mono_text.text = ("[i]%s[/i]" % m[0]) if m[1] == "harry" else m[0]
+	mono_text.visible_characters = 0
+	mono_chars = 0.0
+	mono_timer = 3.0 + m[0].length() * 0.045
+	if m[1] == "harry":
+		AudioMan.sfx("whisper", -4)
+
+func _process(delta: float) -> void:
+	mono_panel.modulate.a = 0.0 if Game.time_paused else 1.0
+	if mono_panel.visible and not Game.time_paused:
+		mono_chars += delta * 55.0
+		mono_text.visible_characters = int(mono_chars)
+		if mono_chars >= mono_text.get_total_character_count():
+			mono_timer -= delta
+			if mono_timer <= 0:
+				_next_mono()
+	sneak_lbl.visible = Input.is_action_pressed("sneak") and Game.current_map != ""
+	wait_lbl.visible = Input.is_action_pressed("wait")
+
+func skip_mono() -> bool:
+	if not mono_panel.visible:
+		return false
+	if mono_chars < mono_text.get_total_character_count():
+		mono_chars = 9999
+	else:
+		_next_mono()
+	return true
+
+func toast(t: String) -> void:
+	var p := UI.panel(Color(UI.INK, 0.88), UI.TAN)
+	var l := UI.label(t, 7, UI.CREAM); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(164, 0)
+	p.add_child(l)
+	toast_box.add_child(p)
+	AudioMan.sfx("blip", -8)
+	var tw := create_tween()
+	tw.tween_interval(4.5)
+	tw.tween_property(p, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(p.queue_free)
+	while toast_box.get_child_count() > 4:
+		toast_box.get_child(0).queue_free()
+		break

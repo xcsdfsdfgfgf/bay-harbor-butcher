@@ -1,0 +1,311 @@
+extends Control
+## Ритуал: разговор и улики → стекло → удар → расчленение → уборка.
+
+signal done(res: Dictionary)
+var params := {}
+const BODY_POS := Vector2(130, 158)
+var body_tex: Texture2D
+var stage := "talk"
+var presented := {}
+var proofs := 0
+var mess := 0.0
+var proved := false
+var panel: PanelContainer
+var text_lbl: Label
+var btn_box: HFlowContainer
+var bubble: Label
+var bubble_t := 0.0
+# стекло
+var bar_x := 0.0
+var bar_dir := 1.0
+var zone_x := 0.0
+var cheek_cut := false
+# удар
+var beat_t := 0.0
+var hits := 0
+var tries := 0
+var stabbed := false
+var flash := 0.0
+var drops: Array = []        # [pos, vel, life]
+var pool := 0.0
+# расчленение
+var cuts: Array = []
+var cut_i := 0
+var dragging := false
+var drag_pts: Array = []
+var done_cuts: Array = []
+# уборка
+var clean_t := 0.0
+var clean_need := 3.0
+var shake := 0.0
+
+func _ready() -> void:
+	UI.full(self)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	body_tex = load("res://assets/ui/body.png")
+	var bg := TextureRect.new(); bg.texture = load("res://assets/ui/killroom.png"); UI.full(bg); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.show_behind_parent = true
+	if not params.get("ready", true):
+		bg.modulate = Color(0.55, 0.45, 0.4)
+	add_child(bg)
+	if not params.get("photos", false):
+		var cover := ColorRect.new(); cover.color = Color(0.86, 0.89, 0.92); cover.position = Vector2(146, 16); cover.size = Vector2(196, 40)
+		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE; cover.show_behind_parent = true
+		if params.get("ready", true): add_child(cover)
+	bubble = UI.label("", 8, UI.CREAM, true); bubble.position = Vector2(200, 120); bubble.size = Vector2(270, 24)
+	bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bubble.add_theme_color_override("font_outline_color", UI.INK); bubble.add_theme_constant_override("outline_size", 4)
+	add_child(bubble)
+	panel = UI.panel(Color(UI.INK, 0.94)); panel.position = Vector2(8, 222); panel.custom_minimum_size = Vector2(464, 44); add_child(panel)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2); panel.add_child(v)
+	text_lbl = UI.label("", 8); text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; text_lbl.custom_minimum_size = Vector2(452, 0); v.add_child(text_lbl)
+	btn_box = HFlowContainer.new(); btn_box.add_theme_constant_override("h_separation", 3); btn_box.add_theme_constant_override("v_separation", 2); v.add_child(btn_box)
+	cuts = [
+		{"name": "шея", "a": Vector2(171, 14), "b": Vector2(171, 50)},
+		{"name": "рука", "a": Vector2(110, -2), "b": Vector2(110, 14)},
+		{"name": "рука", "a": Vector2(110, 50), "b": Vector2(110, 66)},
+		{"name": "таз", "a": Vector2(96, 10), "b": Vector2(96, 54)},
+		{"name": "ноги", "a": Vector2(52, 12), "b": Vector2(52, 52)},
+	]
+	_say(Data.RITUAL.ray_wake[0])
+	_talk_ui(Data.RITUAL.wake)
+	if params.get("photos", false):
+		await get_tree().create_timer(2.2).timeout
+		_say("Это... это Элена?! Ты больной ублюдок!")
+
+func _say(t: String) -> void:
+	bubble.text = "Рэй: " + t
+	bubble_t = 4.0
+
+func _clear_btns() -> void:
+	for c in btn_box.get_children(): c.queue_free()
+
+func _talk_ui(t: String) -> void:
+	text_lbl.text = t + "  (Предъяви улики. Доказательств предъявлено: %d/2)" % proofs
+	_clear_btns()
+	for c in Game.clues:
+		if presented.has(c.id): continue
+		btn_box.add_child(UI.button(c.title + (" *" if c.proof else ""), _present.bind(c), 7))
+	btn_box.add_child(UI.button("Хватит слов", _enough, 7))
+
+func _present(c: Dictionary) -> void:
+	presented[c.id] = true
+	if c.proof: proofs += 1
+	var ev: Array = Data.RITUAL.evidence.get(c.id, ["...", "..."])
+	AudioMan.sfx("camera", -6)
+	_say(ev[1])
+	_talk_ui("Ты: «%s»" % ev[0])
+
+func _enough() -> void:
+	if proofs >= 2:
+		proved = true
+		_say("...")
+		text_lbl.text = Data.RITUAL.proved
+		_clear_btns()
+		btn_box.add_child(UI.button("Дальше", _start_slide, 7))
+	else:
+		text_lbl.text = "Гарри: «%s»" % Data.HARRY.need_proof
+		AudioMan.sfx("whisper")
+		_clear_btns()
+		btn_box.add_child(UI.button("Продолжить без доказательств", func(): proved = false; _start_slide(), 7))
+		btn_box.add_child(UI.button("Отпустить его", func(): done.emit({"released": true}), 7))
+		btn_box.add_child(UI.button("Вернуться к уликам", func(): _talk_ui(Data.RITUAL.not_proved), 7))
+
+func _start_slide() -> void:
+	stage = "slide"
+	AudioMan.play_music("ritual")
+	_clear_btns()
+	zone_x = randf_range(0.3, 0.8)
+	text_lbl.text = Data.RITUAL.slide + "  Нажми ПРОБЕЛ, когда метка в светлой зоне."
+	_say(Data.RITUAL.ray_wake[1])
+
+func _start_kill() -> void:
+	stage = "kill"
+	beat_t = 0.0
+	text_lbl.text = "Слушай его сердце. Бей ровно в удар (ПРОБЕЛ в момент вспышки). Нужно 3 точных удара."
+	_say(Data.RITUAL.ray_wake[2])
+
+func _start_cut() -> void:
+	stage = "cut"
+	cut_i = 0
+	text_lbl.text = Data.RITUAL.after + "  Проведи мышью вдоль пунктира от кружка до конца. Точнее — меньше брызг."
+	_say("")
+	bubble.text = ""
+
+func _start_clean() -> void:
+	stage = "clean"
+	clean_need = 3.0 if params.get("ready", true) else 6.0
+	text_lbl.text = ("Сверни плёнку вместе со всем, что на ней. Держи E." if params.get("ready", true) else "Плёнки нет. Отмывай пол. Держи E — долго.")
+
+func _process(delta: float) -> void:
+	if bubble_t > 0:
+		bubble_t -= delta
+		if bubble_t <= 0: bubble.text = ""
+	shake = max(0.0, shake - delta * 3.0)
+	position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 3.0
+	flash = max(0.0, flash - delta * 1.5)
+	match stage:
+		"slide":
+			bar_x += bar_dir * delta * 0.9
+			if bar_x > 1: bar_x = 1; bar_dir = -1
+			if bar_x < 0: bar_x = 0; bar_dir = 1
+			if Input.is_action_just_pressed("confirm"):
+				if abs(bar_x - zone_x) < 0.06:
+					text_lbl.text = "Ровный порез. Капля на стекле. Идеально."
+				else:
+					mess += 0.12; shake = 0.6
+					text_lbl.text = "Рука дрогнула — порез глубже, кровь течёт на плёнку."
+				cheek_cut = true
+				AudioMan.sfx("cut", -4)
+				stage = "wait"
+				await get_tree().create_timer(1.6).timeout
+				_start_kill()
+		"kill":
+			beat_t += delta
+			var period := 0.85
+			var ph := fmod(beat_t, period)
+			if ph < delta: AudioMan.sfx("heartbeat", -4)
+			if Input.is_action_just_pressed("confirm"):
+				tries += 1
+				var off: float = min(ph, period - ph)
+				if off < 0.13:
+					hits += 1; flash = 0.3
+					text_lbl.text = "Удар в такт. %d/3" % hits
+				else:
+					mess += 0.06; shake = 0.8
+					_say(["Нет! НЕТ!", "Помогите!", "Пожалуйста..."][randi() % 3])
+				if hits >= 3 or tries >= 6:
+					_stab()
+		"clean":
+			if Input.is_action_pressed("interact") or Input.is_action_pressed("confirm"):
+				clean_t += delta
+				if Engine.get_process_frames() % 20 == 0: AudioMan.sfx("plastic", -8)
+				if clean_t >= clean_need:
+					if not params.get("ready", true): mess += 0.3
+					done.emit({"released": false, "proved": proved, "mess": clampf(mess, 0, 1), "bags": 4})
+					return
+	# капли крови
+	for d in drops:
+		d[0] += d[1] * delta
+		d[1].y += 260 * delta
+		d[2] -= delta
+		if d[2] <= 0 and d.size() < 4:
+			d.append(true)
+	queue_redraw()
+
+func _stab() -> void:
+	stage = "wait"
+	stabbed = true
+	AudioMan.sfx("stab")
+	AudioMan.sfx("heartbeat", -10, 0.6)
+	flash = 1.0; shake = 1.2
+	text_lbl.text = Data.RITUAL.kill
+	_say("...")
+	var center := BODY_POS + Vector2(128, 32)
+	for i in 70:
+		var a := randf_range(-PI, 0) + randf_range(-0.6, 0.6)
+		drops.append([center, Vector2(cos(a), sin(a)) * randf_range(40, 170), randf_range(0.3, 0.9)])
+	var tw := create_tween()
+	tw.tween_property(self, "pool", 1.0, 3.0)
+	await get_tree().create_timer(2.6).timeout
+	Game.add_urge(-100)
+	_start_cut()
+
+func _gui_input(event: InputEvent) -> void:
+	if stage != "cut": return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var m := get_local_mouse_position() - BODY_POS
+		var c: Dictionary = cuts[cut_i]
+		if event.pressed and m.distance_to(c.a) < 9:
+			dragging = true; drag_pts = [m]
+		elif not event.pressed and dragging:
+			dragging = false
+			if m.distance_to(c.b) < 12:
+				var dev := 0.0
+				for p in drag_pts: dev += abs(p.x - c.a.x)
+				dev /= max(1, drag_pts.size())
+				mess += clampf((dev - 2.0) / 30.0, 0, 0.15)
+				done_cuts.append({"cut": c, "dev": dev})
+				AudioMan.sfx("cut")
+				var mid: Vector2 = BODY_POS + (c.a + c.b) / 2.0
+				for i in 18:
+					var a := randf_range(-PI, 0)
+					drops.append([mid, Vector2(cos(a), sin(a)) * randf_range(30, 110), randf_range(0.2, 0.6)])
+				shake = 0.4
+				cut_i += 1
+				if cut_i >= cuts.size():
+					text_lbl.text = "Пять разрезов. Четыре мешка."
+					stage = "wait"
+					await get_tree().create_timer(1.2).timeout
+					_start_clean()
+			else:
+				text_lbl.text = "Разрез не закончен — веди до конца пунктира."
+	if event is InputEventMouseMotion and dragging:
+		drag_pts.append(get_local_mouse_position() - BODY_POS)
+
+func _draw() -> void:
+	var blood := Color("7d1418")
+	var blood_l := Color("a3171f")
+	# лужа
+	if pool > 0:
+		draw_set_transform(BODY_POS + Vector2(124, 34), 0, Vector2(1.0, 0.45))
+		var blobs := [[Vector2(0, 0), 26.0], [Vector2(-30, 10), 18.0], [Vector2(24, -14), 15.0], [Vector2(-10, -26), 12.0], [Vector2(40, 18), 11.0], [Vector2(-52, -6), 9.0]]
+		for b in blobs:
+			draw_circle(b[0] * (0.6 + pool * 0.6), b[1] * pool, Color(blood, 0.92))
+		draw_circle(Vector2(6, 4), 14 * pool, Color("5a0f14"))
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+		# потёки с края стола
+		if pool > 0.5:
+			for i in 5:
+				var x := BODY_POS.x + 70 + i * 22
+				draw_line(Vector2(x, 222), Vector2(x, 222 + (pool - 0.5) * 2 * (10 + i * 5)), blood, 2.0)
+	# тело
+	if stage != "clean" or clean_t < clean_need * 0.6:
+		var cut_x := []
+		for dc in done_cuts: cut_x.append(dc.cut.a.x)
+		draw_texture(body_tex, BODY_POS)
+		if stabbed:
+			draw_circle(BODY_POS + Vector2(128, 32), 6, blood)
+			draw_circle(BODY_POS + Vector2(128, 32), 3, Color("3a0509"))
+		if cheek_cut:
+			draw_line(BODY_POS + Vector2(186, 38), BODY_POS + Vector2(196, 40), blood_l, 1.5)
+		for dc in done_cuts:
+			var c: Dictionary = dc.cut
+			draw_line(BODY_POS + c.a, BODY_POS + c.b, Color("3a0509"), 3.0)
+			draw_line(BODY_POS + c.a + Vector2(1, 0), BODY_POS + c.b + Vector2(1, 0), blood_l, 1.0)
+	# пунктир текущего разреза
+	if stage == "cut" and cut_i < cuts.size():
+		var c: Dictionary = cuts[cut_i]
+		var a: Vector2 = BODY_POS + c.a; var b: Vector2 = BODY_POS + c.b
+		var n := int(a.distance_to(b) / 4)
+		for i in n:
+			if i % 2 == 0: draw_line(a.lerp(b, float(i) / n), a.lerp(b, float(i + 1) / n), UI.CREAM, 1.0)
+		draw_arc(a, 5, 0, TAU, 16, UI.YELLOW, 1.0)
+		draw_circle(b, 2, UI.YELLOW)
+		if dragging and drag_pts.size() > 1:
+			for i in drag_pts.size() - 1:
+				draw_line(BODY_POS + drag_pts[i], BODY_POS + drag_pts[i + 1], blood_l, 1.5)
+	# капли
+	for d in drops:
+		if d.size() >= 4:
+			draw_circle(d[0], 1.2, blood)
+		else:
+			draw_circle(d[0], 1.4, blood_l)
+	# шкала стекла
+	if stage == "slide":
+		var x0 := 140.0; var w := 200.0
+		draw_rect(Rect2(x0, 120, w, 10), UI.INK)
+		draw_rect(Rect2(x0 + (zone_x - 0.06) * w, 120, 0.12 * w, 10), Color(0.94, 0.9, 0.75, 0.6))
+		draw_rect(Rect2(x0 + bar_x * w - 1, 116, 3, 18), UI.BLOOD)
+	if stage == "kill":
+		var ph := fmod(beat_t, 0.85)
+		var s: float = 1.0 + max(0.0, 0.25 - ph) * 2.5
+		var hc := Vector2(240, 110)
+		draw_circle(hc + Vector2(-5, 0) * s, 7 * s, UI.BLOOD)
+		draw_circle(hc + Vector2(5, 0) * s, 7 * s, UI.BLOOD)
+		draw_colored_polygon(PackedVector2Array([hc + Vector2(-12, 2) * s, hc + Vector2(12, 2) * s, hc + Vector2(0, 16) * s]), UI.BLOOD)
+	if stage == "clean":
+		var pr := clampf(clean_t / clean_need, 0, 1)
+		draw_rect(Rect2(180, 120, 120, 7), UI.INK)
+		draw_rect(Rect2(180, 120, 120 * pr, 7), UI.CREAM)
+	if flash > 0:
+		draw_rect(Rect2(0, 0, 480, 270), Color(0.6, 0.0, 0.02, flash * 0.6))

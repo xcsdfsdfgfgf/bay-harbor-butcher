@@ -1,0 +1,193 @@
+extends Node
+## Сюжетный автотест: проходит ключевые ветки через игровые функции и проверяет состояние.
+
+var main: Node
+var fails := 0
+
+func wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+func check(cond: bool, what: String) -> void:
+	if cond: print("OK   ", what)
+	else:
+		print("FAIL ", what); fails += 1
+
+func top():
+	var ch: Array = main.overlay.get_children()
+	return ch[-1] if ch.size() > 0 else null
+
+func finish_dialogs() -> void:
+	for i in 60:
+		var d = null
+		for c in main.overlay.get_children():
+			if c.get("nodes") != null: d = c
+		if d == null: return
+		if d.waiting_choice: d._pick(d.nodes[d.idx].choices[0])
+		elif d.typing: d.chars = 9999; d._process(0.0)
+		else: d._advance()
+		await wait(0.05)
+
+func door(id: String) -> Dictionary:
+	for d in main.world.md.doors:
+		if d.id == id: return d
+	return {}
+
+func goto(map: String, spawn: String, day: int, minute: int) -> void:
+	Game.day = day; Game.minute = minute
+	main.change_map(map, spawn)
+	await wait(0.9)
+	await finish_dialogs()
+
+func _ready() -> void:
+	run.call_deferred()
+
+func run() -> void:
+	await wait(1.0)
+	for c in main.overlay.get_children(): c.queue_free()
+	Game.new_game(1)
+	main._start_world("apt", "bed")
+	await wait(1.0)
+	main.world._interact("kit")
+	check(Game.has("has_kit"), "взял набор")
+	# сон днём запрещён
+	main.do_sleep()
+	check(Game.day == 1, "днём не спится")
+	# работа пн
+	await goto("lab", "door", 1, 9 * 60)
+	check(Game.has("brief_d1"), "брифинг пн")
+	main.lab_task("spatter")
+	await wait(0.3)
+	top().score = 0.8; top().done.emit({"score": 0.8})
+	await wait(2.5)
+	check(Game.has("work_d1") and Game.minute >= 17 * 60, "работа пн сделана, 17:00")
+	main.open_archive()
+	await wait(0.2)
+	for b in top().find_children("*", "Button", true, false): b.emit_signal("pressed")
+	await wait(0.3)
+	check(Game.has_clue("case_file") and Game.has_clue("photo_elena"), "архив")
+	# пн вечером — мойка, Рэй в офисе один
+	await goto("city", "carwash", 1, 19 * 60)
+	var dd := door("carwash")
+	main.world._door(dd)
+	await wait(0.9)
+	check(Game.current_map == "carwash", "вход на мойку в office_late (открыто)")
+	check(main.world.ray != null, "Рэй в офисе")
+	# ночь пн→вт: взлом дома Рэя днём во вторник
+	await goto("city", "rayhouse", 2, 12 * 60)
+	main.world._door(door("rayhouse"))
+	await wait(0.4)
+	var lp = top()
+	check(lp != null and lp.get("pins") != null, "замок дома Рэя")
+	lp.done.emit({"ok": true, "loud": 0.2})
+	await wait(1.0)
+	check(Game.current_map == "rayhouse", "вошёл в дом Рэя")
+	main.world._hold_done("trunk")
+	main.world._hold_done("closet")
+	check(Game.has("has_sample") and Game.has_clue("ring"), "образец и кольцо")
+	# анализ образца ночью в лаборатории
+	await goto("lab", "door", 2, 22 * 60)
+	main.lab_task("typing")
+	await wait(0.3)
+	top().done.emit({"ok": true})
+	await wait(0.3)
+	check(Game.has_clue("trunk_blood") and Game.proof_count() == 2, "кровь в багажнике — 2 доказательства")
+	# заброшка: плёнка
+	await goto("abandoned", "door", 2, 23 * 60)
+	for i in 6: main.world._hold_done("wrap%d" % (i + 1))
+	main.world._interact("photos")
+	check(Game.room_ready() and Game.has("photos_up"), "комната готова, фото")
+	# бар вт: бармен
+	await goto("bar", "door", 2, 21 * 60 + 30)
+	check(main.world.ray != null, "Рэй в баре во вторник")
+	main.world._interact("bartender")
+	await wait(0.2)
+	await finish_dialogs()
+	check(Game.schedule_known.has("booth"), "бармен рассказал про бар")
+	# захват по дороге из бара
+	await goto("city", "bar", 2, 23 * 60 + 40)
+	var w = main.world
+	check(w.ray != null, "Рэй идёт домой")
+	if w.ray:
+		w.player.position = w.ray.position - w.ray.face_vec * 10
+		await wait(0.1)
+		w.player.position = w.ray.position - w.ray.face_vec * 10
+		w.do_capture()
+	await wait(4.5)
+	check(Game.has("ray_captured"), "Рэй захвачен")
+	var r = top()
+	check(r != null and r.get("cuts") != null, "ритуал открыт")
+	if r:
+		for c in Game.clues: r._present(c)
+		r._enough()
+		check(r.proved, "доказано в ритуале")
+		r.done.emit({"released": false, "proved": true, "mess": 0.1, "bags": 4})
+	await wait(3.5)
+	check(Game.has("ray_dead") and Game.bags == 4, "Рэй мёртв, 4 мешка")
+	check(Game.current_map == "city", "в марине")
+	main.start_boat()
+	await wait(0.3)
+	top().done.emit({"dumped": true, "spotted": false, "minutes": 50})
+	await wait(0.3)
+	check(Game.has("bags_dumped") and Game.bags == 0, "мешки утоплены")
+	print("TRACES ", Game.traces)
+	print("ENDING EXPECTED ", Game.final_ending())
+	await goto("apt", "bed", 3, 3 * 60)
+	main.do_sleep()
+	await wait(2.5)
+	check(Game.ending_fired, "концовка после сна")
+	# --- ветка: Рэй замечает в доме и вырывается
+	Game.new_game(2)
+	Game.set_flag("has_kit")
+	await goto("rayhouse", "door", 1, 22 * 60)
+	check(main.world.ray != null, "Рэй дома на диване")
+	main.ray_alarm()
+	await wait(0.2)
+	await finish_dialogs()
+	await wait(0.3)
+	var st = top()
+	check(st != null and st.get("wins") != null, "драка")
+	if st: st.done.emit({"ok": false})
+	await wait(1.2)
+	check(Game.has("ray_alert") and Game.current_map == "city", "Рэй вырвался, ты на улице")
+	check(Game.ray_state().mode in ["sofa", "sleep"], "Рэй насторожен, сидит дома")
+	# --- пассажир: срыв
+	Game.new_game(1)
+	Game.urge = 99.0
+	Game.day = 4; Game.minute = 1439
+	Game.ending_fired = false
+	Game.advance(2)
+	await wait(1.5)
+	check(Game.ending_fired, "срыв при 100 пассажира")
+	# --- суббота: улетел
+	Game.new_game(1)
+	await goto("apt", "bed", 6, 9 * 60 + 25)
+	Game.advance(6)
+	await wait(1.5)
+	check(Game.ending_fired, "Рэй улетел в субботу")
+	# --- сон через дни
+	Game.new_game(1)
+	Game.ending_fired = false
+	await goto("apt", "bed", 1, 23 * 60)
+	main.do_sleep()
+	await wait(3.5)
+	check(Game.day == 2 and Game.minute == 450, "сон: вт 07:30 (сейчас %d %s)" % [Game.day, Game.time_str()])
+	check(Game.mask < 60, "прогул пн снизил маску")
+	check(Game.has_save(), "автосейв")
+	Game.load_game()
+	check(Game.day == 2, "загрузка")
+	# --- Рита
+	await goto("city", "rita", 3, 19 * 60 + 40)
+	Game.set_flag("rita_invited")
+	main.world._door(door("rita"))
+	await wait(0.2)
+	await finish_dialogs()
+	check(Game.has("rita_done"), "ужин у Риты")
+	# --- бездомный
+	await goto("abandoned", "door", 3, 23 * 60)
+	check(main.world.npcs.has("squatter"), "бездомный в заброшке")
+	main.world._interact("wrap1")
+	await wait(0.2)
+	await finish_dialogs()
+	check(Game.has("squatter_gone"), "бездомный ушёл")
+	print("FLOWTEST DONE fails=", fails)
+	get_tree().quit()

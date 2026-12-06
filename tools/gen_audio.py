@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Процедурная музыка и звуки Bay Harbor Butcher (numpy -> WAV -> OGG через ffmpeg)."""
+import os, subprocess, wave
+import numpy as np
+
+SR = 22050
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "assets", "audio")
+rng = np.random.default_rng(7)
+
+def write(name, x, ogg=True):
+    os.makedirs(OUT, exist_ok=True)
+    x = np.clip(x, -1, 1)
+    wav = os.path.join(OUT, name + ".wav")
+    with wave.open(wav, "w") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes((x * 32000).astype(np.int16).tobytes())
+    if ogg:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", "4", os.path.join(OUT, name + ".ogg")], check=True)
+        os.remove(wav)
+
+def t(sec): return np.arange(int(sec * SR)) / SR
+def note(n): return 440.0 * 2 ** ((n - 69) / 12)
+def env(n, a=0.01, d=0.2, s=0.6, r=0.2):
+    e = np.ones(n) * s; A = int(a * SR); D = int(d * SR); Rr = int(r * SR)
+    A = min(A, n); e[:A] = np.linspace(0, 1, A)
+    D = min(D, n - A); e[A:A + D] = np.linspace(1, s, D)
+    if Rr < n: e[-Rr:] *= np.linspace(1, 0, Rr)
+    return e
+def saw(f, tt): return 2 * ((tt * f) % 1) - 1
+def sq(f, tt, duty=0.5): return np.where((tt * f) % 1 < duty, 1.0, -1.0)
+def tri(f, tt): return 2 * np.abs(2 * ((tt * f) % 1) - 1) - 1
+def lp(x, k):
+    y = np.zeros_like(x); a = 0.0
+    for i in range(len(x)): a += k * (x[i] - a); y[i] = a
+    return y
+def lp_fast(x, cutoff):
+    # однополюсный ФНЧ через свёртку экспонентой (быстро)
+    k = np.exp(-2 * np.pi * cutoff / SR)
+    n = int(SR * 0.02); h = (1 - k) * k ** np.arange(n)
+    return np.convolve(x, h)[:len(x)]
+def pluck(f, dur, damp=0.996):
+    n = int(dur * SR); N = max(2, int(SR / f))
+    buf = rng.uniform(-1, 1, N); out = np.zeros(n)
+    for i in range(n):
+        out[i] = buf[i % N]
+        buf[i % N] = damp * 0.5 * (buf[i % N] + buf[(i + 1) % N])
+    return out
+def reverb(x, mix=0.3):
+    y = x.copy()
+    for d, g in [(0.031, 0.5), (0.047, 0.4), (0.071, 0.33), (0.113, 0.25), (0.173, 0.18), (0.251, 0.12)]:
+        k = int(d * SR); y[k:] += x[:-k] * g
+    return x * (1 - mix) + y * mix
+
+def place(buf, x, start):
+    s = int(start * SR); e = min(len(buf), s + len(x)); buf[s:e] += x[:e - s]
+
+# ---------------------------------------------------------------- музыка
+def track_city():
+    bpm = 96; beat = 60 / bpm; bars = 16; L = bars * 4 * beat
+    buf = np.zeros(int(L * SR))
+    prog = [(45, [57, 60, 64]), (41, [53, 57, 60]), (43, [55, 59, 62]), (40, [52, 55, 59])]  # Am F G Em
+    for bar in range(bars):
+        root, ch = prog[(bar // 2) % 4]
+        t0 = bar * 4 * beat
+        # пэд
+        tt = t(4 * beat)
+        pad = sum(saw(note(n), tt) + saw(note(n) * 1.004, tt) for n in ch) / 6
+        pad = lp_fast(pad, 900) * env(len(tt), 0.4, 0.5, 0.8, 0.6) * 0.16
+        place(buf, pad, t0)
+        # бас восьмыми
+        for i in range(8):
+            tt = t(beat / 2)
+            b = (sq(note(root - 12), tt, 0.3) * 0.5 + tri(note(root - 12), tt)) * env(len(tt), 0.005, 0.15, 0.4, 0.05) * 0.22
+            place(buf, lp_fast(b, 500), t0 + i * beat / 2)
+        # арпеджио (латинская гитара-пиццикато)
+        if bar >= 4:
+            pat = [0, 1, 2, 1, 2, 0, 2, 1]
+            for i, k in enumerate(pat):
+                if (bar + i) % 3 == 2 and i % 2: continue
+                p = pluck(note(ch[k] + 12), beat * 0.6, 0.994) * 0.16
+                place(buf, p, t0 + i * beat / 2 + 0.01)
+        # барабаны
+        for i in range(4):
+            kt = t(0.25); kick = np.sin(2 * np.pi * (50 + 90 * np.exp(-kt * 30)) * kt) * np.exp(-kt * 12) * 0.5
+            if i in (0, 2): place(buf, kick, t0 + i * beat)
+            if i in (1, 3):
+                st = t(0.2); sn = rng.uniform(-1, 1, len(st)) * np.exp(-st * 22) * 0.18
+                place(buf, lp_fast(sn, 3500), t0 + i * beat)
+            for h in range(2):
+                ht = t(0.05); hh = rng.uniform(-1, 1, len(ht)) * np.exp(-ht * 90) * 0.05
+                place(buf, hh - lp_fast(hh, 6000), t0 + i * beat + h * beat / 2)
+    return reverb(buf, 0.35) * 0.9
+
+def track_tension():
+    L = 24.0; tt = t(L)
+    drone = (saw(note(33), tt) + saw(note(33) * 1.006, tt) + 0.5 * saw(note(40), tt)) / 3
+    drone = lp_fast(drone, 300) * 0.3 * (0.8 + 0.2 * np.sin(tt * 0.5))
+    buf = drone.copy()
+    beat = 60 / 62
+    for i in range(int(L / beat)):
+        ht = t(0.35)
+        hb = np.sin(2 * np.pi * 52 * ht) * np.exp(-ht * 18) * 0.5
+        place(buf, hb, i * beat); place(buf, hb * 0.6, i * beat + 0.24)
+    for i in range(6):
+        ft = t(3.0); f = note(76 + [0, 1, -2, 3, 1, 6][i])
+        high = np.sin(2 * np.pi * f * ft) * env(len(ft), 1.0, 0.5, 0.7, 1.2) * 0.04
+        place(buf, high, i * 4.0 + 0.5)
+    return reverb(buf, 0.4)
+
+def track_ritual():
+    L = 32.0; tt = t(L)
+    a = (np.sin(2 * np.pi * note(38) * tt) + np.sin(2 * np.pi * note(38) * 1.5 * tt) * 0.4) * 0.22
+    b = lp_fast(saw(note(50), tt) + saw(note(50) * 1.012, tt), 400) * 0.08 * (0.6 + 0.4 * np.sin(tt * 0.7))
+    buf = a + b
+    for i in range(16):
+        bt = t(2.0); f = note([62, 63, 65, 63, 61, 62, 58, 57][i % 8] + 12)
+        bell = (np.sin(2 * np.pi * f * bt) + 0.3 * np.sin(2 * np.pi * f * 2.76 * bt)) * np.exp(-bt * 2.5) * 0.08
+        place(buf, bell, i * 2.0)
+    return reverb(buf, 0.5)
+
+def track_title():
+    bpm = 80; beat = 60 / bpm; L = 16 * 4 * beat / 2
+    buf = np.zeros(int(L * SR))
+    mel = [69, 72, 76, 74, 72, 69, 71, 68, 69, 72, 76, 79, 77, 76, 74, 76]
+    for i, n in enumerate(mel):
+        p = pluck(note(n), beat * 1.4, 0.995) * 0.26
+        place(buf, p, i * beat / 2 * 2 * 0.5 + i * beat * 0.5)
+    tt = t(L)
+    pad = lp_fast(saw(note(45), tt) + saw(note(52), tt) + saw(note(45) * 1.005, tt), 500) * 0.06
+    buf[:len(pad)] += pad
+    for i in range(int(L / beat)):
+        kt = t(0.3); kick = np.sin(2 * np.pi * (45 + 60 * np.exp(-kt * 25)) * kt) * np.exp(-kt * 10) * 0.25
+        if i % 2 == 0: place(buf, kick, i * beat)
+    return reverb(buf, 0.45)
+
+# ---------------------------------------------------------------- звуки
+def sfx():
+    out = {}
+    tt = t(0.07); out["step"] = lp_fast(rng.uniform(-1, 1, len(tt)), 900) * np.exp(-tt * 60) * 0.5
+    tt = t(0.4); out["door"] = (lp_fast(rng.uniform(-1, 1, len(tt)), 400) * np.exp(-tt * 9) + np.sin(2 * np.pi * 90 * tt) * np.exp(-tt * 14) * 0.6) * 0.6
+    tt = t(0.05); out["click"] = np.sin(2 * np.pi * 1400 * tt) * np.exp(-tt * 120) * 0.4
+    tt = t(0.03); out["blip"] = sq(880, tt, 0.5) * np.exp(-tt * 80) * 0.12
+    tt = t(0.6); out["inject"] = (rng.uniform(-1, 1, len(tt)) * np.exp(-tt * 6) * 0.15 + np.sin(2 * np.pi * (900 - 600 * tt) * tt) * 0.08 * np.exp(-tt * 3))
+    tt = t(0.5)
+    out["stab"] = lp_fast(rng.uniform(-1, 1, len(tt)), 700) * np.exp(-tt * 10) * 0.9 + np.sin(2 * np.pi * 70 * tt) * np.exp(-tt * 12) * 0.6
+    tt = t(0.6)
+    cut = lp_fast(rng.uniform(-1, 1, len(tt)), 1800) * (0.5 + 0.5 * np.sin(2 * np.pi * 14 * tt)) * np.exp(-tt * 3) * 0.6
+    out["cut"] = cut
+    tt = t(0.9); out["splash"] = lp_fast(rng.uniform(-1, 1, len(tt)), 1500) * np.exp(-tt * 4) * 0.7 + np.sin(2 * np.pi * (200 - 120 * tt) * tt) * np.exp(-tt * 6) * 0.4
+    tt = t(0.45)
+    hb = np.sin(2 * np.pi * 50 * tt) * np.exp(-tt * 16); hb2 = np.zeros_like(hb); k = int(0.2 * SR); hb2[k:] = hb[:-k] * 0.7
+    out["heartbeat"] = (hb + hb2) * 0.8
+    tt = t(0.04); out["tick"] = rng.uniform(-1, 1, len(tt)) * np.exp(-tt * 150) * 0.4 + np.sin(2 * np.pi * 2500 * tt) * np.exp(-tt * 200) * 0.2
+    tt = t(0.3); out["unlock"] = np.concatenate([out["tick"], np.zeros(800), out["tick"] * 1.3, (np.sin(2 * np.pi * 300 * tt) * np.exp(-tt * 20) * 0.5)])
+    ring = np.zeros(int(SR * 1.4))
+    for i in range(2):
+        rt = t(0.45); r = (sq(1300, rt, 0.5) * 0.5 + sq(1600, rt, 0.5) * 0.5) * (0.5 + 0.5 * sq(25, rt)) * 0.12
+        place(ring, r, i * 0.6)
+    out["phone"] = ring
+    tt = t(0.25); out["camera"] = np.concatenate([rng.uniform(-1, 1, 500) * 0.4, np.zeros(1500), rng.uniform(-1, 1, len(tt)) * np.exp(-tt * 30) * 0.3])
+    tt = t(1.2); out["sting"] = (saw(note(40), tt) + saw(note(41), tt) + saw(note(46), tt)) / 3 * env(len(tt), 0.005, 0.3, 0.5, 0.6) * 0.4
+    tt = t(0.8); out["alert"] = (sq(note(76), tt[: len(tt) // 2], 0.5).tolist() + sq(note(72), tt[: len(tt) // 2], 0.5).tolist())
+    out["alert"] = np.array(out["alert"]) * 0.12 * env(len(out["alert"]), 0.005, 0.1, 0.8, 0.1)
+    tt = t(1.5); out["engine"] = lp_fast(saw(45 + 5 * np.sin(tt * 3), tt) + rng.uniform(-0.3, 0.3, len(tt)), 300) * 0.35 * env(len(tt), 0.2, 0.2, 0.9, 0.3)
+    tt = t(0.6); out["plastic"] = lp_fast(rng.uniform(-1, 1, len(tt)), 5000) * (0.3 + 0.7 * np.abs(np.sin(2 * np.pi * 9 * tt))) * np.exp(-tt * 2) * 0.35
+    tt = t(0.12); out["punch"] = lp_fast(rng.uniform(-1, 1, len(tt)), 900) * np.exp(-tt * 30) * 0.9
+    tt = t(2.0); out["whisper"] = lp_fast(rng.uniform(-1, 1, len(tt)), 2500) * env(len(tt), 0.6, 0.3, 0.6, 0.8) * 0.12 * (0.6 + 0.4 * np.sin(2 * np.pi * 3 * tt))
+    return out
+
+def main():
+    write("music_city", track_city()); write("music_tension", track_tension())
+    write("music_ritual", track_ritual()); write("music_title", track_title())
+    for k, v in sfx().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
+    print("ok")
+
+if __name__ == "__main__":
+    main()
