@@ -6,7 +6,7 @@ signal mono_requested(text: String, who: String)
 signal toast_requested(text: String)
 signal ending_requested(id: String)
 
-const VERSION := "v1.15"
+const VERSION := "v1.16"
 const DAY_NAMES := ["", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
 const DAY_SHORT := ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
 const MIN_PER_SEC := 1.2
@@ -246,6 +246,12 @@ func add_trace(text: String, sev := 1) -> void:
 
 func wrap_count() -> int:
 	return wraps.size()
+
+func wrap_quality() -> float:
+	if wraps.is_empty(): return 0.0
+	var s := 0.0
+	for k in wraps: s += 1.0 if typeof(wraps[k]) == TYPE_BOOL else float(wraps[k])
+	return s / wraps.size()
 
 func room_ready() -> bool:
 	return wraps.size() >= 6

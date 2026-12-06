@@ -371,6 +371,31 @@ func run() -> void:
 		await wait(0.1)
 	check(got_c[0] != null and got_c[0].stains == 0, "уборка: результат без пятен")
 	rc.queue_free()
+	# --- плёнка
+	var got_w := [null]
+	var wr = load("res://scripts/mg_wrap.gd").new()
+	main.overlay.add_child(wr); await wait(0.05)
+	wr.done.connect(func(r): got_w[0] = r, CONNECT_ONE_SHOT)
+	wr.place(wr.target.grow(4).intersection(wr.WALL))
+	check(wr.coverage > 0.99, "плёнка: контур закрыт")
+	for i in 4: wr.tape(i)
+	for i in 30:
+		if got_w[0] != null: break
+		await wait(0.1)
+	check(got_w[0] != null and got_w[0].q > 0.95, "плёнка: идеально")
+	wr.queue_free()
+	got_w[0] = null
+	var wr2 = load("res://scripts/mg_wrap.gd").new()
+	main.overlay.add_child(wr2); await wait(0.05)
+	wr2.done.connect(func(r): got_w[0] = r, CONNECT_ONE_SHOT)
+	wr2.place(Rect2(wr2.target.position, wr2.target.size * 0.5))
+	for i in 60:
+		if got_w[0] != null: break
+		await wait(0.1)
+	check(got_w[0] != null and got_w[0].q < 0.3, "плёнка: криво и без скотча — плохо")
+	wr2.queue_free()
+	Game.wraps = {"wrap1": true, "wrap2": 0.5}
+	check(absf(Game.wrap_quality() - 0.75) < 0.01, "плёнка: среднее качество")
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

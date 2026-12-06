@@ -247,7 +247,7 @@ func _start_clean() -> void:
 		stains.append({"pos": landed[i], "hp": 1.0, "r": 5.0})
 	# брызги, ушедшие за плёнку, — на стенах/полу у краёв
 	if ready:
-		for i in 2 + int(mess * 6):
+		for i in 2 + int(mess * 6) + int((1.0 - float(params.get("wrap_q", 1.0))) * 10):
 			stains.append({"pos": Vector2(randf_range(20, 460), [randf_range(70, 140), randf_range(196, 218)][randi() % 2]), "hp": 1.0, "r": 5.0})
 	else:
 		stains.append({"pos": BODY_POS + Vector2(124, 40), "hp": 4.0, "r": 22.0})

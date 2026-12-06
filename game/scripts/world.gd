@@ -771,7 +771,11 @@ func _interact(id: String) -> void:
 				if not Game.has("has_kit"): Game.mono("no_kit", true); return
 				if npcs.has("squatter") and npcs.squatter.lying:
 					npcs.squatter.set_lying(false); _squatter_logic_force(); return
-				_start_hold(id, 2.0, "Натягиваешь плёнку...")
+				main.open_mg("wrap", {}, func(res: Dictionary):
+					if res.get("ok", false):
+						_hold_done(id)
+						Game.wraps[id] = float(res.get("q", 1.0))
+					)
 			elif id == "photos":
 				if Game.has("photos_up"): Game.toast("Фото уже на стене."); return
 				if not Game.has_clue("photo_elena"): Game.toast("Нужны фото жертвы. Они есть в полицейском архиве."); return

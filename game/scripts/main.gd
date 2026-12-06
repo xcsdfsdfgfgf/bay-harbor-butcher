@@ -12,6 +12,7 @@ const MG := {
 	"search": preload("res://scripts/mg_search.gd"),
 	"eaves": preload("res://scripts/mg_eaves.gd"),
 	"archive": preload("res://scripts/mg_archive.gd"),
+	"wrap": preload("res://scripts/mg_wrap.gd"),
 	"ritual": preload("res://scripts/mg_ritual.gd"),
 	"boat": preload("res://scripts/mg_boat.gd"),
 }
@@ -402,7 +403,7 @@ func on_captured() -> void:
 	await card("Багажник", "Рэй спит. Ты везёшь его в заброшенный дом." + ("" if Game.room_ready() else "\nКомната не готова — придётся импровизировать."), 1.6)
 	Game.advance(30)
 	AudioMan.play_music("ritual")
-	open_mg("ritual", {"ready": Game.room_ready(), "photos": Game.has("photos_up")}, _after_ritual)
+	open_mg("ritual", {"ready": Game.room_ready(), "photos": Game.has("photos_up"), "wrap_q": Game.wrap_quality()}, _after_ritual)
 
 func _after_ritual(res: Dictionary) -> void:
 	if res.get("released", false):

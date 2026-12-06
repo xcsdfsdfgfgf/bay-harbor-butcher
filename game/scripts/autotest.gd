@@ -177,6 +177,15 @@ func run() -> void:
 	Input.action_release("sneak")
 	# заброшка + плёнка
 	await goto("abandoned", "door", 22 * 60 + 30, 2)
+	main.open_mg("wrap", {}, func(res): pass)
+	await wait(0.3)
+	var wm = top_overlay()
+	wm.place(Rect2(wm.target.position + Vector2(10, 6), wm.target.size))
+	wm.tape(0); wm.tape(1)
+	await wait(0.2)
+	await shot("wrap_tape")
+	wm.done.emit({"ok": true, "q": 0.8})
+	await wait(0.2)
 	for k in ["wrap1", "wrap2", "wrap3", "wrap4", "wrap5", "wrap6"]: Game.wraps[k] = true
 	Game.add_clue("photo_elena"); Game.set_flag("photos_up")
 	main.world._draw_room_state()
