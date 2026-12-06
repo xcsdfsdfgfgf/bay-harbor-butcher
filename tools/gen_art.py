@@ -1041,11 +1041,11 @@ def gen_chars():
 PORTRAITS = {
     "dexter": dict(skin="skin", hair="dbrown", style="short", shirt="stone", bg="navy", brow=1),
     "ray": dict(skin="skin2", hair="black", style="buzz", shirt="white", bg="wine", mustache=True, wide=True),
-    "deb": dict(skin="skin", hair="black", style="pony", shirt="teal", bg="dark"),
-    "rita": dict(skin="skin", hair="yellow", style="long", shirt="pink", bg="teal"),
+    "deb": dict(skin="skin", hair="dbrown", style="deb", shirt="teal", bg="dark", fem=True),
+    "rita": dict(skin="skin", hair="yellow", style="long", shirt="pink", bg="teal", fem=True),
     "doakes": dict(skin="skin3", hair="skin3", style="bald", shirt="ink", bg="rust", brow=2, wide=True),
     "masuka": dict(skin="skin2", hair="black", style="short", shirt="rust", bg="olive", glasses=True),
-    "laguerta": dict(skin="skin2", hair="black", style="bun", shirt="wine", bg="stone"),
+    "laguerta": dict(skin="skin2", hair="black", style="bun", shirt="wine", bg="stone", fem=True),
     "harry": dict(skin="skin", hair="stone", style="short", shirt="navy", bg="ink", ghost=True),
     "bartender": dict(skin="skin3", hair="black", style="short", shirt="cream", bg="dbrown"),
     "homeless": dict(skin="skin2", hair="stone", style="beard", shirt="dbrown", bg="dgreen"),
@@ -1079,7 +1079,11 @@ def gen_portraits():
             c.frame(hx_ + 3, ey - 1, 6, 4, P["ink"]); c.frame(hx_ + w - 9, ey - 1, 6, 4, P["ink"])
         # нос, рот
         c.rect(S_ // 2 - 1, 24, 2, 4, shade(sk, 0.82))
-        c.rect(S_ // 2 - 3, 30, 6, 1, shade(sk, 0.6))
+        if s.get("fem"):
+            c.rect(S_ // 2 - 3, 30, 6, 2, (176, 70, 82, 255)); c.rect(S_ // 2 - 2, 30, 4, 1, (200, 96, 104, 255))
+            c.rect(hx_ + 3, ey - 1, 1, 1, P["ink"]); c.rect(hx_ + w - 4, ey - 1, 1, 1, P["ink"])
+        else:
+            c.rect(S_ // 2 - 3, 30, 6, 1, shade(sk, 0.6))
         if s.get("mustache"): c.rect(S_ // 2 - 4, 28, 8, 2, P["black"])
         # волосы
         st = s["style"]
@@ -1092,6 +1096,13 @@ def gen_portraits():
             if st in ("long",):
                 c.rect(hx_ - 2, 14, 4, 22, hr); c.rect(hx_ + w - 2, 14, 4, 22, hr)
             if st == "pony": c.rect(hx_ + w - 1, 12, 3, 10, hr)
+            if st == "deb":
+                # тёмные волнистые волосы ниже плеч, чёлка набок
+                for k in range(0, 26, 2):
+                    off = 1 if (k // 2) % 2 else 0
+                    c.rect(hx_ - 3 - off, 12 + k, 5, 2, hr); c.rect(hx_ + w - 2 + off, 12 + k, 5, 2, hr)
+                c.ellipse(hx_ + 1, 9, w - 6, 8, shade(hr, 1.15))
+                c.rect(hx_ + 2, 14, w - 10, 3, hr)
             if st == "bun": c.ellipse(S_ // 2 - 4, 4, 8, 7, hr)
             if st == "beard": c.ellipse(hx_ + 1, 25, w - 2, 13, hr); c.rect(S_ // 2 - 3, 30, 6, 1, shade(hr, 0.5))
         c.frame(0, 0, S_, S_, P["ink"])
