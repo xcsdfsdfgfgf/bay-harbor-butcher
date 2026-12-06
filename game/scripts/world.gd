@@ -375,6 +375,13 @@ func _make_car_light() -> Node2D:
 func _update_car_lights() -> void:
 	if light_layer == null: return
 	var nf := Game.night_factor()
+	# гул ближайшей машины
+	var near_k := 0.0
+	if active and player and map_id == "city":
+		for c in cars:
+			if is_instance_valid(c):
+				near_k = maxf(near_k, 1.0 - clampf(c.position.distance_to(player.position) / 110.0, 0.0, 1.0))
+	AudioMan.engine_near(near_k)
 	for c in car_lights.keys():
 		if not is_instance_valid(c) or not cars.has(c):
 			if is_instance_valid(car_lights[c]): car_lights[c].queue_free()
@@ -1221,3 +1228,6 @@ func set_active(v: bool) -> void:
 		main.hud.set_prompt("")
 		hold_id = ""
 		main.hud.set_hold(-1)
+
+func _exit_tree() -> void:
+	AudioMan.engine_near(0.0)

@@ -332,10 +332,37 @@ def sfx_ui():
     out["siren"] = (sq(1, ph, 0.5) * 0.18 + np.sin(2 * np.pi * ph) * 0.2) * env(len(tt), 0.01, 0.1, 0.8, 0.15)
     return out
 
+def sfx_v146():
+    r = np.random.default_rng(53)
+    out = {}
+    # исход: хорошо — мягкий восходящий аккорд; плохо — нисходящий диссонанс
+    tt = t(0.9)
+    good = sum(np.sin(2 * np.pi * note(n) * tt) * env(len(tt), 0.01 + k * 0.08, 0.3, 0.4, 0.4) * 0.16 for k, n in enumerate((62, 66, 69, 74)))
+    out["good"] = reverb(good, 0.3)
+    tt = t(1.1)
+    bad = sum(saw(note(n) * (1 - 0.06 * tt), tt) * 0.09 for n in (50, 51, 57)) * env(len(tt), 0.01, 0.4, 0.5, 0.5)
+    out["bad"] = reverb(lp_fast(bad, 1400) + lp_fast(r.uniform(-1, 1, len(tt)), 200) * np.exp(-tt * 8) * 0.5, 0.3)
+    # телефонный звонок: два «дрр-дрр»
+    ring = np.zeros(int(SR * 2.6))
+    for k in range(2):
+        rt = t(0.9)
+        b = (np.sin(2 * np.pi * 440 * rt) + np.sin(2 * np.pi * 480 * rt)) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 20 * rt))) * 0.16
+        b *= np.minimum(1, np.minimum(rt / 0.02, (0.9 - rt) / 0.05))
+        place(ring, b, k * 1.5)
+    out["ring"] = ring
+    # мотор машины (короткая петля для гула рядом)
+    tt = t(2.0)
+    f = 38 + 3 * np.sin(2 * np.pi * 0.5 * tt)
+    ph = np.cumsum(f) / SR
+    eng = sq(1, ph, 0.3) * 0.25 + np.sin(2 * np.pi * ph * 2) * 0.2 + lp_fast(r.uniform(-1, 1, len(tt)), 300) * 0.25
+    out["engine_loop"] = loopify(lp_fast(eng, 500), 0.3) * 0.8
+    return out
+
 def main_extra():
     for k, v in sfx_extra().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
     for k, v in amb_extra().items(): write(k, v)
     for k, v in sfx_ui().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
+    for k, v in sfx_v146().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
 
 if __name__ == "__main__":
     main()

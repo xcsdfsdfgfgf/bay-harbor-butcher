@@ -71,7 +71,9 @@ func pop_overlay(c: Control) -> void:
 		c.queue_free()
 	if overlays == 0:
 		Game.time_paused = false
-		if world and not Game.ending_fired: world.set_active(true)
+		if world and not Game.ending_fired:
+			world.set_active(true)
+			_music_for_map()
 
 func open_dialog(id: String, cb: Callable) -> void:
 	var d = DialogueScript.new()
@@ -396,8 +398,8 @@ func morning_call() -> void:
 	var id := "call_d%d" % Game.day
 	if not Data.DIALOGS.has(id) or Game.has(id) or Game.has("ray_dead") or Game.ending_fired: return
 	Game.set_flag(id)
-	AudioMan.sfx("phone", -6)
-	await get_tree().create_timer(0.9).timeout
+	AudioMan.sfx("ring", -4)
+	await get_tree().create_timer(2.4).timeout
 	open_dialog(id, func(): pass)
 
 # ================================================================ Рэй: тревога, захват, ритуал, лодка

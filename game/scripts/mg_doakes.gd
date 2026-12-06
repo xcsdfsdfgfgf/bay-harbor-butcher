@@ -42,6 +42,7 @@ func _ready() -> void:
 	info = UI.label("", 9, UI.CREAM); info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.position = Vector2(112, 42); info.size = Vector2(340, 70); add_child(info)
 	box = VBoxContainer.new(); box.position = Vector2(28, 120); box.custom_minimum_size = Vector2(424, 0); box.add_theme_constant_override("separation", 3); add_child(box)
+	AudioMan.play_music("tension")
 	_show()
 
 func _show() -> void:
@@ -75,7 +76,7 @@ func answer(kind: String) -> void:
 		"joke":
 			score += 0.3 if mask >= 70.0 else -0.3
 			line = "Масука ржёт из-за спины. Доакс — нет. Но разговор сбит." if mask >= 70.0 else "Шутка повисает в воздухе. Доакс не смеётся."
-	AudioMan.sfx("click", -6)
+	AudioMan.outcome(line.begins_with("Доакс щурится") or line.begins_with("Доакс стискивает") or (kind == "joke" and mask >= 70.0))
 	qi += 1
 	for c in box.get_children(): c.queue_free()
 	info.text = line
@@ -90,6 +91,7 @@ func _end() -> void:
 		info.text = "«Я тебя прочитаю, Морган. Рано или поздно». Ничья."
 	else:
 		info.text = "«Ты врёшь. Я это вижу. И скоро увидят все». Он демонстративно что-то записывает в блокнот."
+	AudioMan.outcome(score >= 0.0)
 	box.add_child(UI.button("Дальше (E)", _emit, 8))
 
 func _emit() -> void:

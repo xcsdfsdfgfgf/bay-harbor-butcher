@@ -746,7 +746,7 @@ func run() -> void:
 	Game.day = 4; Game.minute = 7 * 60 + 31
 	Game.clear_flag("call_d4"); Game.clear_flag("ray_dead")
 	main.morning_call()
-	await wait(1.3)
+	await wait(2.8)
 	var cd = top()
 	check(cd != null and cd.get("nodes") != null, "звонок Лагуэрты в четверг")
 	if cd and cd.get("nodes") != null:

@@ -220,6 +220,26 @@ func ui_open() -> void:
 func ui_close() -> void:
 	sfx("ui_close", -11)
 
+func outcome(good: bool) -> void:
+	sfx("good" if good else "bad", -7 if good else -5)
+
+var engine_p: AudioStreamPlayer
+func engine_near(k: float) -> void:
+	## гул мотора ближайшей машины: k 0..1 (1 — вплотную)
+	if engine_p == null:
+		engine_p = AudioStreamPlayer.new(); engine_p.bus = "SFX"; add_child(engine_p)
+		var st = load("res://assets/audio/sfx_engine_loop.wav")
+		if st is AudioStreamWAV:
+			st.loop_mode = AudioStreamWAV.LOOP_FORWARD; st.loop_begin = 0
+			st.loop_end = int(st.get_length() * st.mix_rate)
+		engine_p.stream = st
+	if k <= 0.01:
+		if engine_p.playing: engine_p.stop()
+		return
+	if not engine_p.playing: engine_p.play()
+	engine_p.volume_db = lerpf(-34.0, -12.0, k)
+	engine_p.pitch_scale = 0.9 + k * 0.25
+
 func danger() -> void:
 	sfx("danger", -4)
 

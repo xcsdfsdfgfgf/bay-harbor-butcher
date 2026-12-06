@@ -34,6 +34,7 @@ func _ready() -> void:
 	info = UI.label("", 9, UI.CREAM); info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.position = Vector2(30, 30); info.size = Vector2(420, 70); add_child(info)
 	AudioMan.sfx("siren", -8)
+	AudioMan.play_music("tension")
 	get_tree().create_timer(0.5).timeout.connect(func(): AudioMan.sfx("radio", -9))
 	info.text = "Мигалки. Патрульный светит фонариком в лицо.\n«Сэр! Документы. Что вы делаете %s в такое время?»" % PLACE.get(near, "здесь")
 	box = VBoxContainer.new(); box.position = Vector2(30, 110); box.custom_minimum_size = Vector2(420, 0); box.add_theme_constant_override("separation", 2); add_child(box)
@@ -61,6 +62,7 @@ func badge() -> void:
 		{"susp": 2.0, "trace": "В журнале патруля: Морган, криминалист, ночью %s" % PLACE.get(near, ""), "searched": false})
 
 func _finish(t: String, r: Dictionary) -> void:
+	AudioMan.outcome(float(r.get("susp", 0.0)) <= 2.0 and not bool(r.get("searched", false)))
 	finished = true
 	result = r
 	info.text = t

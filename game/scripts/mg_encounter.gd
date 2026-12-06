@@ -72,6 +72,7 @@ func pick(i: int) -> void:
 	var o: Array = EVENTS[kind].opts[i]
 	result = o[1].duplicate()
 	result["kind"] = kind
+	AudioMan.outcome(float(result.get("susp", 0.0)) <= 0.0 and str(result.get("trace", "")) == "")
 	info.text = o[2]
 	for c in box.get_children(): c.queue_free()
 	box.add_child(UI.button("Дальше (E)", _emit, 8))
