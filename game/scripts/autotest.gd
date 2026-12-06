@@ -57,10 +57,16 @@ func top_overlay():
 	var ch: Array = main.overlay.get_children()
 	return ch[-1] if ch.size() > 0 else null
 
+var iris_shot := false
+
 func goto(map: String, spawn: String, minute: int, day := -1) -> void:
 	if day > 0: Game.day = day
 	Game.minute = minute
 	main.change_map(map, spawn)
+	if not iris_shot and main.world:
+		iris_shot = true
+		await wait(0.16)
+		await shot("iris_transition")
 	await wait(1.0)
 
 func run() -> void:

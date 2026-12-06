@@ -398,6 +398,23 @@ func _update_car_lights() -> void:
 		l.position = c.position; l.rotation = c.rotation
 		l.modulate.a = clampf((nf - 0.35) * 2.0, 0.0, 1.0)
 
+var buzz_t := 0.0
+var buzz_len := 0.0
+func _light_buzz(delta: float) -> void:
+	## фонари и неон ночью иногда «моргают» — короткие провалы яркости (self_modulate, не трогает модуляцию дня/ночи)
+	if light_sprite == null: return
+	if AudioMan.fx_low or Game.night_factor() < 0.5:
+		light_sprite.self_modulate.a = 1.0; return
+	if buzz_len > 0.0:
+		buzz_len -= delta
+		light_sprite.self_modulate.a = 0.72 if fmod(buzz_len, 0.1) < 0.05 else 0.92
+		if buzz_len <= 0.0: light_sprite.self_modulate.a = 1.0
+		return
+	buzz_t -= delta
+	if buzz_t <= 0.0:
+		buzz_t = randf_range(4.0, 11.0)
+		buzz_len = randf_range(0.12, 0.35)
+
 func _setup_motes() -> void:
 	## пыль в луче света: заброшка (всегда), мойка — водяная взвесь, когда Рэй моет машины
 	var kind := ""
@@ -713,6 +730,7 @@ func _process(delta: float) -> void:
 	_cam_update()
 	if eye_glow and player: eye_glow.position = player.position + Vector2(0, -6)
 	_update_car_lights()
+	_light_buzz(delta)
 	if not active:
 		return
 	var threat := _threat_near()

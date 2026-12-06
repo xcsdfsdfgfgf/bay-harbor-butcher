@@ -43,6 +43,11 @@ func _ready() -> void:
 	overlay = CanvasLayer.new(); overlay.layer = 20; add_child(overlay)
 	var fl := CanvasLayer.new(); fl.layer = 30; add_child(fl)
 	fade = ColorRect.new(); fade.color = Color(0, 0, 0, 0); UI.full(fade); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; fl.add_child(fade)
+	# «диафрагма»: смена карты — круг сжимается к Декстеру и раскрывается от него (альфа цвета = степень закрытия)
+	var ish := Shader.new()
+	ish.code = "shader_type canvas_item;\nuniform vec2 center = vec2(0.5);\nuniform float aspect = 1.777;\nuniform bool iris = true;\nvoid fragment(){ float p = COLOR.a; if (!iris) { COLOR = vec4(0.0,0.0,0.0,p); } else { vec2 d = (UV - center) * vec2(aspect, 1.0); float r = (1.0 - p) * 1.25; float a = p >= 0.999 ? 1.0 : smoothstep(r - 0.015, r, length(d)); COLOR = vec4(0.03,0.03,0.06,a); } }"
+	var imat := ShaderMaterial.new(); imat.shader = ish
+	fade.material = imat
 	Game.ending_requested.connect(_on_ending)
 	show_title()
 	for test in ["autotest", "flowtest", "menutest"]:
@@ -52,6 +57,19 @@ func _ready() -> void:
 			add_child(t)
 
 # ================================================================ общие механизмы
+func _iris_center() -> void:
+	## центр диафрагмы — Декстер на экране; «лёгкие эффекты» — обычное затемнение
+	var m := fade.material as ShaderMaterial
+	if m == null: return
+	m.set_shader_parameter("iris", not AudioMan.fx_low)
+	var vs := get_viewport().get_visible_rect().size
+	m.set_shader_parameter("aspect", vs.x / maxf(vs.y, 1.0))
+	var c := Vector2(0.5, 0.5)
+	if world and is_instance_valid(world) and world.player:
+		var sp: Vector2 = world.player.get_global_transform_with_canvas().origin
+		c = Vector2(clampf(sp.x / vs.x, 0.1, 0.9), clampf((sp.y - 8.0) / vs.y, 0.1, 0.9))
+	m.set_shader_parameter("center", c)
+
 func _fade_to(a: float, t := 0.3) -> void:
 	var tw := create_tween()
 	tw.tween_property(fade, "color:a", a, t)
@@ -138,7 +156,8 @@ func change_map(id: String, spawn: String) -> void:
 	if busy: return
 	busy = true
 	AudioMan.sfx("door", -8)
-	await _fade_to(1.0, 0.22)
+	_iris_center()
+	await _fade_to(1.0, 0.32)
 	if world:
 		world.queue_free()
 		world = null
@@ -150,7 +169,9 @@ func change_map(id: String, spawn: String) -> void:
 	world_holder.add_child(world)
 	if overlays > 0: world.set_active(false)
 	_music_for_map()
-	await _fade_to(0.0, 0.3)
+	await get_tree().process_frame
+	_iris_center()
+	await _fade_to(0.0, 0.4)
 	busy = false
 
 func _music_for_map() -> void:
