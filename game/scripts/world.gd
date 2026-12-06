@@ -18,6 +18,7 @@ var light_layer: CanvasLayer
 var car_lights := {}      # Car -> Node2D (фары/стопы в световом слое)
 var motes: CPUParticles2D
 var deco: Node2D
+var water_fx: Node2D
 var npcs := {}
 var ray = null
 var patrol = null
@@ -75,6 +76,65 @@ class Patrol extends Node2D:
 		var v := p - position
 		if v.length() > 95.0 * Game.diff_mult("vision"): return false
 		return rad_to_deg(abs(heading.angle_to(v))) < 22.0
+
+class WaterFx extends Node2D:
+	## блики на воде, пена прибоя, чайки над пляжем днём (только город; рисует лишь то, что видно камерой)
+	var glints: Array = []   # [pos, phase, speed, len]
+	var gulls: Array = []    # [pos, vel, flap]
+	var t := 0.0
+	var cam: Camera2D
+	func _ready() -> void:
+		var r := RandomNumberGenerator.new(); r.seed = 151
+		for i in 260:
+			var p: Vector2
+			if r.randf() < 0.7: p = Vector2(r.randf_range(0, 1600), r.randf_range(812, 1020))
+			else: p = Vector2(r.randf_range(1252, 1598), r.randf_range(732, 1020))
+			glints.append([p, r.randf() * TAU, r.randf_range(0.6, 1.6), r.randi_range(2, 5)])
+		for i in 4:
+			gulls.append([Vector2(r.randf_range(0, 1600), r.randf_range(720, 800)), Vector2(r.randf_range(14, 26) * (1 if r.randf() < 0.5 else -1), r.randf_range(-3, 3)), r.randf() * TAU])
+	func _process(delta: float) -> void:
+		t += delta
+		for g in gulls:
+			g[0] += g[1] * delta; g[2] += delta * 7.0
+			if g[0].x < -20: g[0].x = 1620
+			if g[0].x > 1620: g[0].x = -20
+			g[0].y = clampf(g[0].y + sin(t * 0.7 + g[2] * 0.1) * 0.05, 700, 820)
+		queue_redraw()
+	func _draw() -> void:
+		var view := Rect2(Vector2.ZERO, Vector2(1600, 1024))
+		if cam:
+			var c := cam.get_screen_center_position()
+			view = Rect2(c - Vector2(260, 150), Vector2(520, 300))
+		if view.end.y < 700: return
+		var night := Game.night_factor()
+		var gc := Color(1.0, 1.0, 0.95, 0.55 * (1.0 - night * 0.6))
+		for g in glints:
+			var p: Vector2 = g[0]
+			if not view.has_point(p): continue
+			var a := sin(t * g[2] + g[1])
+			if a <= 0.35: continue
+			var c2 := gc; c2.a *= (a - 0.35) / 0.65
+			draw_rect(Rect2(p + Vector2(sin(t * 0.8 + g[1]) * 1.5, 0), Vector2(g[3], 1)), c2)
+		# пена: «дышащая» линия прибоя
+		var foam := Color(0.97, 0.95, 0.88, 0.65)
+		var x0 := int(maxf(view.position.x, 0.0)) / 3 * 3
+		var x1 := int(minf(view.end.x, 1250.0))
+		var surge := sin(t * 0.9) * 2.0
+		var x := x0
+		while x < x1:
+			var y := 799.0 + sin(x / 7.0 + t * 1.3) * 1.2 - surge
+			draw_rect(Rect2(x, y, 3, 1), foam)
+			x += 3
+		# чайки днём
+		if night < 0.4:
+			for g in gulls:
+				var gp: Vector2 = g[0]
+				if not view.grow(10).has_point(gp): continue
+				var fl := sin(g[2]) * 2.0
+				var col := Color(0.97, 0.97, 0.95)
+				draw_line(gp, gp + Vector2(-4, -1.5 - fl), col, 1.0)
+				draw_line(gp, gp + Vector2(4, -1.5 - fl), col, 1.0)
+				draw_rect(Rect2(gp + Vector2(-1, 14), Vector2(3, 1)), Color(0, 0, 0, 0.18))
 
 class Car extends AnimatableBody2D:
 	var pts: Array = []
@@ -147,6 +207,8 @@ func _ready() -> void:
 	map_size = Vector2(md.size[0], md.size[1])
 	var bg := Sprite2D.new(); bg.texture = load("res://assets/maps/%s.png" % map_id); bg.centered = false; add_child(bg)
 	deco = Node2D.new(); add_child(deco)
+	if map_id == "city" and not AudioMan.fx_low:
+		water_fx = WaterFx.new(); add_child(water_fx)
 	actors = Node2D.new(); actors.y_sort_enabled = true; add_child(actors)
 	var ov := Sprite2D.new(); ov.texture = load("res://assets/maps/%s_over.png" % map_id); ov.centered = false; ov.z_index = 40; add_child(ov)
 	var body := StaticBody2D.new(); body.collision_layer = 1; body.collision_mask = 0; add_child(body)
@@ -173,6 +235,7 @@ func _ready() -> void:
 	player.position = Vector2(sp[0], sp[1])
 	actors.add_child(player)
 	cam = Camera2D.new(); add_child(cam); cam.make_current()
+	if water_fx: water_fx.cam = cam
 	cam.position_smoothing_enabled = true; cam.position_smoothing_speed = 9.0
 	_cam_update(true)
 	_draw_room_state()

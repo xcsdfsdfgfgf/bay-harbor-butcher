@@ -275,6 +275,10 @@ func run() -> void:
 	await shot("passenger_tempt")
 	Game.urge = 30.0
 	await shot("city_traffic_day")
+	await goto("city", "boat", 12 * 60)
+	main.world.player.position = Vector2(1180, 770)
+	await wait(1.2)
+	await shot("beach_day_water")
 	Game.add_trace("Патруль ночью нашёл у Декстера плёнку, стяжки и шприцы (у дома Кастильо)", 2)
 	Game.set_flag("lost_doakes")
 	main.show_note(Data.NEWS[2], "newspaper")
