@@ -12,6 +12,10 @@ var choice_box: VBoxContainer
 var chars := 0.0
 var typing := false
 var waiting_choice := false
+var speed := 45.0
+var panel_box: PanelContainer
+const TINT := {"doakes": "c0461f", "deb": "4f9a94", "rita": "c85a7c", "laguerta": "673347", "masuka": "e0c25a",
+	"ray": "8f1d22", "bartender": "a5845a", "homeless": "6b7b39", "harry": "7d8cc4", "dexter": "847f7f"}
 
 func setup(id: String) -> void:
 	nodes = Data.DIALOGS[id]
@@ -21,6 +25,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var d := UI.dim(0.35); add_child(d)
 	var p := UI.panel(Color(UI.INK, 0.96), UI.STONE)
+	panel_box = p
 	p.position = Vector2(24, 150); p.custom_minimum_size = Vector2(432, 112); p.size = Vector2(432, 112)
 	add_child(p)
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); p.add_child(h)
@@ -55,6 +60,12 @@ func _show() -> void:
 	text_lbl.visible_characters = 0
 	chars = 0.0
 	typing = true
+	AudioMan.stop_voice()
+	speed = 45.0
+	if n.get("text", "") != "":
+		var vl := AudioMan.voice(who, n.text)
+		if vl > 0.0: speed = n.text.length() / max(vl * 0.85, 0.4)
+	_theme_for(who)
 	waiting_choice = false
 	if n.has("fx") and not n.has("choices"):
 		apply_fx(n.fx)
@@ -94,13 +105,21 @@ func _advance() -> void:
 		idx += 1
 	_show()
 
+func _theme_for(who: String) -> void:
+	var c := Color(TINT.get(who, "847f7f"))
+	var st := UI.style(Color(UI.INK, 0.96).lerp(c, 0.12), c, 2, 6)
+	st.border_width_left = 6
+	panel_box.add_theme_stylebox_override("panel", st)
+	name_lbl.add_theme_color_override("font_color", c.lightened(0.35))
+
 func _end() -> void:
+	AudioMan.stop_voice()
 	finished.emit()
 	queue_free()
 
 func _process(delta: float) -> void:
 	if typing:
-		chars += delta * 60.0
+		chars += delta * speed
 		text_lbl.visible_characters = int(chars)
 		if int(chars) % 3 == 0:
 			pass

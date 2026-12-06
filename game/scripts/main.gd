@@ -138,10 +138,20 @@ func change_map(id: String, spawn: String) -> void:
 
 func _music_for_map() -> void:
 	var m := Game.current_map
-	if m in ["rayhouse", "abandoned"] or (m == "city" and Game.doakes_active()):
+	var tod := "night" if Game.is_night() else "day"
+	if m in ["rayhouse", "abandoned"] or (m == "city" and Game.doakes_active() and world and world.npcs.has("doakes_tail")):
 		AudioMan.play_music("tension")
+	elif m == "bar":
+		AudioMan.play_music("bar")
 	else:
-		AudioMan.play_music("city")
+		AudioMan.play_music(tod)
+	match m:
+		"city":
+			var near_sea: bool = world != null and world.player != null and world.player.position.y > 680
+			AudioMan.play_ambience("amb_waves" if near_sea else ("amb_night" if Game.is_night() else "amb_day"))
+		"bar": AudioMan.play_ambience("amb_bar")
+		"abandoned": AudioMan.play_ambience("amb_night")
+		_: AudioMan.play_ambience("amb_room")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not in_game or overlays > 0 or busy or world == null: return
@@ -155,6 +165,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # ================================================================ титул и старт
 func show_title() -> void:
 	in_game = false
+	AudioMan.play_ambience("")
 	if world: world.queue_free(); world = null
 	if hud: hud.queue_free(); hud = null
 	for c in overlay.get_children(): c.queue_free()
@@ -175,7 +186,9 @@ func show_title() -> void:
 		b.disabled = true; v.add_child(b)
 	v.add_child(UI.button("Выход", func(): get_tree().quit()))
 	var e := Game.endings_found()
-	var el := UI.label("Концовок открыто: %d / %d" % [e.size(), Data.ENDINGS.size()], 8, UI.SAND); el.position = Vector2(26, 228); root.add_child(el)
+	var el := UI.label("Концовок открыто: %d / %d" % [e.size(), Data.ENDINGS.size()], 8, UI.SAND); el.position = Vector2(26, 222); root.add_child(el)
+	var cr := UI.label("Музыка: Kevin MacLeod (incompetech.com), CC BY 4.0 · Озвучка: Piper TTS · Тайлы: Gallet City (CC0)", 6, UI.STONE)
+	cr.position = Vector2(26, 238); root.add_child(cr)
 	var help := UI.label("WASD — ходить · Shift — красться · E — действие · T — ждать · Tab — доска · M — карта · F11 — экран", 7, UI.STONE)
 	help.position = Vector2(26, 246); root.add_child(help)
 	overlay.add_child(root)
@@ -235,7 +248,9 @@ func _intro() -> void:
 		l.text = line
 		l.modulate.a = 0.0
 		var tw := create_tween(); tw.tween_property(l, "modulate:a", 1.0, 0.6)
-		await _wait_press(7.0)
+		var vl := AudioMan.voice("dexter", line)
+		await _wait_press(maxf(vl + 1.5, 4.0 + line.length() * 0.06))
+		AudioMan.stop_voice()
 	root.queue_free()
 
 func _wait_press(maxt: float) -> void:
@@ -306,24 +321,22 @@ func _complete_work(score: float) -> void:
 		Game.toast("Архив (компьютер в лаборатории) открыт для тебя в любое время.")
 
 func open_archive() -> void:
-	var root := Control.new(); UI.full(root); root.add_child(UI.dim(0.8))
-	var p := UI.panel(Color("0f1420"), UI.TEAL); p.position = Vector2(40, 18); p.custom_minimum_size = Vector2(400, 230); root.add_child(p)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); p.add_child(v)
-	v.add_child(UI.label("АРХИВ ПОЛИЦИИ МАЙАМИ — ТЕРМИНАЛ", 8, UI.TEAL, true))
-	var tx := UI.rich("[font_size=8]" + Data.CASE_FILE.replace("\n", "\n") + "[/font_size]", 8)
-	tx.add_theme_font_override("normal_font", UI.font_mono); tx.custom_minimum_size = Vector2(390, 180); v.add_child(tx)
-	var b := UI.button("Закрыть (E)", func(): pass)
-	v.add_child(b)
+	var root := Screens.archive_terminal(Data.CASE_FILE)
 	push_overlay(root)
-	b.pressed.connect(func():
-		pop_overlay(root)
+	AudioMan.sfx("blip")
+	var on_close := func():
 		var first := not Game.has_clue("case_file")
 		Game.add_clue("case_file"); Game.add_clue("photo_elena")
 		if first:
 			Game.mono("case_file", true); Game.advance(15)
-			Game.toast("Подсказка из дела: бармен «Тики» — свидетель алиби по вт/чт.")
-		)
-	b.call_deferred("grab_focus")
+			Game.toast("Из дела: бармен «Тики» — алиби Рэя по вт/чт.")
+	_close_on(root, ["interact", "pause"], on_close)
+
+func show_note(text: String, kind := "newspaper") -> void:
+	var root := Screens.newspaper(text)
+	push_overlay(root)
+	AudioMan.sfx("plastic", -10)
+	_close_on(root, ["interact", "pause"])
 
 # ================================================================ сон / дни
 func do_sleep() -> void:
@@ -344,7 +357,12 @@ func do_sleep() -> void:
 	if Game.day == 6: sub = "Суббота. Рейс Рэя — в 09:30."
 	if Game.urge >= 70: sub += ("\n" if sub != "" else "") + "Пассажир не дал выспаться."
 	change_map("apt", "bed")
-	await card(Game.DAY_NAMES[Game.day], sub, 1.8)
+	var cal := Screens.calendar(Game.day, sub)
+	cal.modulate.a = 0.0
+	push_overlay(cal)
+	var tw := create_tween(); tw.tween_property(cal, "modulate:a", 1.0, 0.4); tw.tween_interval(2.4); tw.tween_property(cal, "modulate:a", 0.0, 0.5)
+	await tw.finished
+	pop_overlay(cal)
 	await _fade_to(0.0, 0.1)
 	if prev_day == Game.day: pass
 
@@ -412,114 +430,65 @@ func start_boat() -> void:
 			Game.toast("Иди домой и ложись спать — неделя закончится.")
 		)
 
-func open_travel() -> void:
-	var root := Control.new(); UI.full(root); root.add_child(UI.dim(0.6))
-	var p := UI.panel(); p.position = Vector2(150, 40); p.custom_minimum_size = Vector2(180, 0); root.add_child(p)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 3); p.add_child(v)
-	v.add_child(UI.label("Куда ехать? (15 мин)", 10, UI.CREAM, true))
+func open_travel(bus := false) -> void:
 	var dests := [["Домой", "apt"], ["«Майами Метро»", "metro"], ["Мойка Кастильо", "carwash"], ["Дом Рэя", "rayhouse"],
 		["Бар «Тики»", "bar"], ["Заброшенный дом", "abandoned"], ["Марина", "boat"], ["Дом Риты", "rita"]]
-	for d in dests:
-		v.add_child(UI.button(d[0], func():
-			pop_overlay(root)
-			AudioMan.sfx("engine", -6)
-			Game.advance(15)
-			if world.npcs.has("doakes_tail"): Game.set_flag("lost_doakes")
-			change_map("city", d[1])
-			))
-	v.add_child(UI.button("Отмена", func(): pop_overlay(root)))
+	var root: Control
+	root = Screens.travel(bus, dests, func(d: Array):
+		pop_overlay(root)
+		AudioMan.sfx("engine", -6)
+		Game.advance(25 if bus else 15)
+		if world.npcs.has("doakes_tail"): Game.set_flag("lost_doakes")
+		change_map("city", d[1])
+		, func(): pop_overlay(root))
 	push_overlay(root)
-	(v.get_child(1) as Button).call_deferred("grab_focus")
+	_close_on(root, ["pause"])
 
 # ================================================================ доска / карта / пауза
 func open_board() -> void:
-	var root := Control.new(); UI.full(root); root.add_child(UI.dim(0.85))
-	var bg := ColorRect.new(); bg.color = Color("3a2a22"); bg.position = Vector2(14, 10); bg.size = Vector2(452, 250); root.add_child(bg)
-	var cork := ColorRect.new(); cork.color = Color("6c4f40"); cork.position = Vector2(18, 14); cork.size = Vector2(444, 242); root.add_child(cork)
-	var title := UI.label("ДОСКА — Рэй Кастильо", 11, UI.CREAM, true); title.position = Vector2(26, 18); root.add_child(title)
-	# фото Рэя
-	var ph := TextureRect.new(); ph.texture = UI.portrait("ray"); ph.position = Vector2(28, 38); ph.size = Vector2(48, 48); root.add_child(ph)
-	var info := UI.label("41 год. Владелец мойки.\nОправдан по делу жены.\nУлетает: Сб 09:30.", 7, UI.CREAM); info.position = Vector2(82, 40); root.add_child(info)
-	# доказательства
-	var pr := UI.label("Доказательства: %d (нужно 2)  %s" % [Game.proof_count(), "— кодекс доволен" if Game.proof_count() >= 2 else ""], 8, UI.YELLOW if Game.proof_count() >= 2 else UI.CREAM, true)
-	pr.position = Vector2(28, 92); root.add_child(pr)
-	var sc := ScrollContainer.new(); sc.position = Vector2(28, 106); sc.size = Vector2(206, 146); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; root.add_child(sc)
-	var cl := VBoxContainer.new(); cl.custom_minimum_size = Vector2(196, 0); cl.add_theme_constant_override("separation", 2); sc.add_child(cl)
-	if Game.clues.is_empty():
-		cl.add_child(UI.label("Пока пусто. Начни с архива в лаборатории.", 7, UI.SAND))
-	for c in Game.clues:
-		var n := UI.panel(Color("efe7ce"), UI.BLOOD if c.proof else UI.STONE)
-		var l := UI.label(("ДОКАЗАТЕЛЬСТВО: " if c.proof else "") + c.title + " — " + c.text, 6, UI.INK)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(186, 0); n.add_child(l); cl.add_child(n)
-	# распорядок
-	var sx := 240
-	var sl := UI.label("Распорядок (что видел сам):", 8, UI.CREAM, true); sl.position = Vector2(sx, 40); root.add_child(sl)
-	var sv := VBoxContainer.new(); sv.position = Vector2(sx, 54); sv.custom_minimum_size = Vector2(214, 0); sv.add_theme_constant_override("separation", 1); root.add_child(sv)
-	if Game.schedule_known.is_empty():
-		sv.add_child(UI.label("— неизвестно. Следи за ним.", 7, UI.SAND))
-	for k in Game.schedule_known:
-		var l2 := UI.label("• " + Game.schedule_known[k], 7, UI.CREAM); l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l2.custom_minimum_size = Vector2(210, 0); sv.add_child(l2)
-	var prep := UI.label("Подготовка:", 8, UI.CREAM, true); prep.position = Vector2(sx, 150); root.add_child(prep)
-	var pv := VBoxContainer.new(); pv.position = Vector2(sx, 164); pv.add_theme_constant_override("separation", 1); root.add_child(pv)
-	pv.add_child(UI.label(("+" if Game.has("has_kit") else "-") + " Набор (шприцы, плёнка) — дома", 7))
-	pv.add_child(UI.label(("+" if Game.room_ready() else "-") + " Комната в заброшке: плёнка %d/6" % Game.wrap_count(), 7))
-	pv.add_child(UI.label(("+" if Game.has("photos_up") else "-") + " Фото Элены на стене", 7))
-	pv.add_child(UI.label(("+" if Game.has("has_sample") else "-") + " Образец из багажника" + (" (проверен)" if Game.has_clue("trunk_blood") else ""), 7))
-	var ev := UI.label("На неделе: Ср 19:30 — ужин у Риты" + (" +" if Game.has("rita_done") else "") + ("\nЧт 22:00 — Деб в «Тики»" + (" +" if Game.has("deb_done") else "") if Game.has("deb_invited") else ""), 7, UI.SAND)
-	ev.position = Vector2(sx, 220); root.add_child(ev)
-	var close := UI.button("Закрыть (Tab)", func(): pass); close.position = Vector2(370, 232); root.add_child(close)
+	var root := Screens.board()
 	push_overlay(root)
-	close.pressed.connect(func(): pop_overlay(root))
-	_close_on(root, ["board", "pause"])
+	_close_on(root, ["board", "pause", "interact"])
 
-func _close_on(root: Control, actions: Array) -> void:
+func _close_on(root: Control, actions: Array, after := Callable()) -> void:
 	var listener := _KeyListener.new()
 	listener.actions = actions
-	listener.on_close = func(): pop_overlay(root)
+	listener.on_close = func():
+		pop_overlay(root)
+		if after.is_valid(): after.call()
 	root.add_child(listener)
+	root.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT: listener.on_close.call())
 
 class _KeyListener extends Node:
 	var actions: Array = []
 	var on_close: Callable
+	var closed := false
+	var age := 0.0
+	func _process(d: float) -> void:
+		age += d
 	func _unhandled_input(event: InputEvent) -> void:
+		if closed or age < 0.15: return
 		for a in actions:
 			if event.is_action_pressed(a):
 				get_viewport().set_input_as_handled()
+				closed = true
 				on_close.call()
 				return
 
 func open_map() -> void:
-	var root := Control.new(); UI.full(root); root.add_child(UI.dim(0.85))
-	var tex := TextureRect.new(); tex.texture = load("res://assets/maps/city_mini.png"); tex.position = Vector2(40, 8); tex.size = Vector2(400, 256)
-	tex.stretch_mode = TextureRect.STRETCH_SCALE; root.add_child(tex)
-	var marks := [["Дом", 200, 600], ["Метро", 676, 290], ["Мойка", 1132, 290], ["Заброшка", 1372, 290], ["Рита", 122, 286],
-		["«Тики»", 630, 600], ["Парк", 1020, 480], ["Дом Рэя", 1350, 600], ["Марина", 1400, 760]]
-	for m in marks:
-		var l := UI.label(m[0], 7, UI.CREAM, true)
-		l.add_theme_color_override("font_outline_color", UI.INK); l.add_theme_constant_override("outline_size", 3)
-		l.position = Vector2(40 + m[1] / 4.0 - 10, 8 + m[2] / 4.0 - 10); root.add_child(l)
-	if Game.current_map == "city" and world:
-		var dot := ColorRect.new(); dot.color = UI.BLOOD; dot.size = Vector2(4, 4)
-		dot.position = Vector2(40, 8) + world.player.position / 4.0 - Vector2(2, 2); root.add_child(dot)
-		var tw := dot.create_tween().set_loops(); tw.tween_property(dot, "modulate:a", 0.2, 0.4); tw.tween_property(dot, "modulate:a", 1.0, 0.4)
-	var hint := UI.label("Красная точка — ты. Машина Декстера стоит у дома (быстрая поездка).  M — закрыть", 7, UI.SAND); hint.position = Vector2(44, 258); root.add_child(hint)
+	var pos: Vector2 = world.player.position if world and Game.current_map == "city" else Vector2.ZERO
+	var root := Screens.paper_map(pos, Game.current_map == "city")
 	push_overlay(root)
-	_close_on(root, ["map", "pause"])
+	_close_on(root, ["map", "pause", "interact"])
 
 func open_pause() -> void:
-	var root := Control.new(); UI.full(root); root.add_child(UI.dim(0.75))
-	var p := UI.panel(); p.position = Vector2(150, 50); p.custom_minimum_size = Vector2(180, 0); root.add_child(p)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); p.add_child(v)
-	v.add_child(UI.label("Пауза", 12, UI.CREAM, true))
-	v.add_child(UI.button("Продолжить", func(): pop_overlay(root)))
-	v.add_child(UI.button("Выйти в меню", func():
+	var root: Control
+	root = Screens.notebook(func(): pop_overlay(root), func():
 		pop_overlay(root)
 		show_title()
-		))
-	var info := UI.label("Сохранение — когда ложишься спать.\nShift — красться (тихо, видны конусы зрения)\nT — ждать (×12)\nTab — доска, M — карта", 7, UI.SAND)
-	v.add_child(info)
+		)
 	push_overlay(root)
-	(v.get_child(1) as Button).call_deferred("grab_focus")
 	_close_on(root, ["pause"])
 
 # ================================================================ концовки
@@ -556,3 +525,7 @@ func _on_ending(id: String) -> void:
 	if hud: hud.visible = false
 	create_tween().tween_property(root, "modulate:a", 1.0, 1.2)
 	b.call_deferred("grab_focus")
+	var vl := AudioMan.voice("dexter", e.text)
+	if e.harry != "...":
+		await get_tree().create_timer(vl + 0.8).timeout
+		if is_instance_valid(root): AudioMan.voice("harry", e.harry)

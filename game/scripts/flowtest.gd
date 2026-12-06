@@ -43,6 +43,11 @@ func _ready() -> void:
 
 func run() -> void:
 	await wait(1.0)
+	check(AudioMan.voice_files.size() > 140, "озвучка найдена: %d" % AudioMan.voice_files.size())
+	check(AudioMan.has_voice("dexter", Data.INTRO[0]), "голос интро")
+	check(AudioMan.has_voice("doakes", Data.DIALOGS.work2[1].text), "голос Доакса")
+	check(AudioMan.has_voice("harry", Data.HARRY.need_proof), "голос Гарри")
+	check(AudioMan.lists.size() >= 6, "плейлисты: %s" % str(AudioMan.lists.keys()))
 	for c in main.overlay.get_children(): c.queue_free()
 	Game.new_game(1)
 	main._start_world("apt", "bed")
@@ -62,7 +67,9 @@ func run() -> void:
 	check(Game.has("work_d1") and Game.minute >= 17 * 60, "работа пн сделана, 17:00")
 	main.open_archive()
 	await wait(0.2)
-	for b in top().find_children("*", "Button", true, false): b.emit_signal("pressed")
+	await wait(0.3)
+	for n in top().get_children():
+		if n.get("on_close") != null: n.on_close.call()
 	await wait(0.3)
 	check(Game.has_clue("case_file") and Game.has_clue("photo_elena"), "архив")
 	# пн вечером — мойка, Рэй в офисе один
@@ -184,6 +191,7 @@ func run() -> void:
 	check(Game.has("rita_done"), "ужин у Риты")
 	# --- бездомный
 	await goto("abandoned", "door", 3, 23 * 60)
+	Game.set_flag("has_kit")
 	check(main.world.npcs.has("squatter"), "бездомный в заброшке")
 	main.world._interact("wrap1")
 	await wait(0.2)

@@ -66,8 +66,10 @@ func _ready() -> void:
 		{"name": "таз", "a": Vector2(96, 10), "b": Vector2(96, 54)},
 		{"name": "ноги", "a": Vector2(52, 12), "b": Vector2(52, 52)},
 	]
-	_say(Data.RITUAL.ray_wake[0])
 	_talk_ui(Data.RITUAL.wake)
+	var vl0 := AudioMan.voice("dexter", Data.RITUAL.wake)
+	await get_tree().create_timer(vl0 + 0.3).timeout
+	_say(Data.RITUAL.ray_wake[0])
 	if params.get("photos", false):
 		await get_tree().create_timer(2.2).timeout
 		_say("Это... это Элена?! Ты больной ублюдок!")
@@ -75,6 +77,11 @@ func _ready() -> void:
 func _say(t: String) -> void:
 	bubble.text = "Рэй: " + t
 	bubble_t = 4.0
+	if t != "" and t != "...":
+		AudioMan.voice("ray", t)
+
+func _narrate(t: String) -> void:
+	AudioMan.voice("dexter", t)
 
 func _clear_btns() -> void:
 	for c in btn_box.get_children(): c.queue_free()
@@ -92,18 +99,22 @@ func _present(c: Dictionary) -> void:
 	if c.proof: proofs += 1
 	var ev: Array = Data.RITUAL.evidence.get(c.id, ["...", "..."])
 	AudioMan.sfx("camera", -6)
-	_say(ev[1])
 	_talk_ui("Ты: «%s»" % ev[0])
+	var vl := AudioMan.voice("dexter", ev[0])
+	await get_tree().create_timer(vl + 0.2).timeout
+	_say(ev[1])
 
 func _enough() -> void:
 	if proofs >= 2:
 		proved = true
 		_say("...")
 		text_lbl.text = Data.RITUAL.proved
+		_narrate(Data.RITUAL.proved)
 		_clear_btns()
 		btn_box.add_child(UI.button("Дальше", _start_slide, 7))
 	else:
 		text_lbl.text = "Гарри: «%s»" % Data.HARRY.need_proof
+		AudioMan.voice("harry", Data.HARRY.need_proof)
 		AudioMan.sfx("whisper")
 		_clear_btns()
 		btn_box.add_child(UI.button("Продолжить без доказательств", func(): proved = false; _start_slide(), 7))
@@ -116,6 +127,7 @@ func _start_slide() -> void:
 	_clear_btns()
 	zone_x = randf_range(0.3, 0.8)
 	text_lbl.text = Data.RITUAL.slide + "  Нажми ПРОБЕЛ, когда метка в светлой зоне."
+	_narrate(Data.RITUAL.slide)
 	_say(Data.RITUAL.ray_wake[1])
 
 func _start_kill() -> void:
@@ -128,6 +140,7 @@ func _start_cut() -> void:
 	stage = "cut"
 	cut_i = 0
 	text_lbl.text = Data.RITUAL.after + "  Проведи мышью вдоль пунктира от кружка до конца. Точнее — меньше брызг."
+	_narrate(Data.RITUAL.after)
 	_say("")
 	bubble.text = ""
 
@@ -199,6 +212,7 @@ func _stab() -> void:
 	AudioMan.sfx("heartbeat", -10, 0.6)
 	flash = 1.0; shake = 1.2
 	text_lbl.text = Data.RITUAL.kill
+	_narrate(Data.RITUAL.kill)
 	_say("...")
 	var center := BODY_POS + Vector2(128, 32)
 	for i in 70:

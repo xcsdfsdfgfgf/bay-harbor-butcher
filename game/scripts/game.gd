@@ -6,7 +6,7 @@ signal mono_requested(text: String, who: String)
 signal toast_requested(text: String)
 signal ending_requested(id: String)
 
-const VERSION := "v1.2"
+const VERSION := "v1.3"
 const DAY_NAMES := ["", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
 const DAY_SHORT := ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
 const MIN_PER_SEC := 1.2
@@ -266,6 +266,30 @@ func final_ending() -> String:
 	if suspicion >= 50 or heavy >= 2 or traces.size() >= 6:
 		return "dirty"
 	return "clean"
+
+func next_steps() -> Array:
+	var s: Array = []
+	if has("ray_dead"):
+		if bags > 0 and not has("bags_dumped"): s.append("Мешки — на лодку в марине и к Гольфстриму до рассвета")
+		else: s.append("Домой, спать. Неделя окончена")
+		return s
+	if not has("has_kit"): s.append("Забери набор из шкафа дома (спальня)")
+	if day <= 5 and not has("work_d%d" % day) and minute < 17 * 60: s.append("Работа: «Майами Метро» до 11:00")
+	if not has_clue("case_file"): s.append("Дело Кастильо: компьютер-архив в лаборатории")
+	if day == 3 and has("rita_invited") and not has("rita_done") and minute < 21 * 60 + 30: s.append("Ужин у Риты в 19:30")
+	if day == 4 and has("deb_invited") and not has("deb_done") and minute < 23 * 60 + 30: s.append("Деб ждёт в «Тики» в 22:00")
+	if proof_count() < 2:
+		if not schedule_known.has("booth"): s.append("Узнай у бармена «Тики», где Рэй бывает вечером")
+		if not has_clue("ring") or not has("has_sample"): s.append("Обыщи дом Рэя, пока он на мойке (09–18): шкаф, багажник в гараже")
+		if has("has_sample") and not has_clue("trunk_blood"): s.append("Проверь образец на анализаторе в лаборатории")
+		if not has_clue("confession"): s.append("Подслушай Рэя в «Тики» (вт/чт, кабинка у окна)")
+	if not room_ready(): s.append("Подготовь заброшку: плёнка %d/6" % wrap_count())
+	elif has_clue("photo_elena") and not has("photos_up"): s.append("Повесь фото Элены в заброшке")
+	if proof_count() >= 2 and room_ready():
+		s.append("Возьми Рэя: вт/чт ~23:30 на пути из бара (вдоль парка), пт ночью в марине или ночью дома")
+	if day >= 3 and day <= 5: s.append("Вечером за тобой Доакс — сбрось хвост через заднюю дверь «Тики»")
+	if s.is_empty(): s.append("Следи за Рэем")
+	return s
 
 func request_ending(id: String) -> void:
 	if ending_fired:

@@ -167,10 +167,67 @@ def sfx():
     tt = t(2.0); out["whisper"] = lp_fast(rng.uniform(-1, 1, len(tt)), 2500) * env(len(tt), 0.6, 0.3, 0.6, 0.8) * 0.12 * (0.6 + 0.4 * np.sin(2 * np.pi * 3 * tt))
     return out
 
+def bandnoise(n, lo, hi):
+    x = rng.uniform(-1, 1, n)
+    return lp_fast(x, hi) - lp_fast(x, lo)
+
+def loopify(x, fade=0.5):
+    f = int(fade * SR); y = x[:-f].copy(); y[:f] = y[:f] * np.linspace(0, 1, f) + x[-f:] * np.linspace(1, 0, f)
+    return y
+
+def ambience():
+    out = {}
+    L = 32.0; n = int(L * SR); tt = t(L)
+    # день: поток машин, проезды, гудки, птицы
+    base = lp_fast(np.cumsum(rng.uniform(-1, 1, n)) * 0.002, 400) * 2.0
+    base = base - np.mean(base)
+    day = base * 0.25 + bandnoise(n, 100, 700) * 0.06
+    for i in range(14):
+        st = rng.uniform(0, L - 4); d = rng.uniform(2.0, 3.5); pt = t(d)
+        car = bandnoise(len(pt), 80, rng.uniform(500, 1200)) * np.sin(np.pi * pt / d) ** 2 * rng.uniform(0.15, 0.35)
+        place(day, car, st)
+    for i in range(3):
+        ht = t(0.35); horn = (sq(rng.uniform(380, 460), ht, 0.5) * 0.5 + sq(rng.uniform(480, 520), ht, 0.5) * 0.5) * env(len(ht), 0.01, 0.05, 0.8, 0.05) * 0.035
+        place(day, lp_fast(horn, 2000), rng.uniform(1, L - 2))
+    for i in range(10):
+        bt = t(0.12); f0 = rng.uniform(2500, 4200)
+        bird = np.sin(2 * np.pi * (f0 + 900 * np.sin(bt * 60)) * bt) * np.exp(-bt * 25) * 0.02
+        place(day, bird, rng.uniform(0, L - 1))
+    out["amb_day"] = loopify(day)
+    # ночь: цикады, далёкий гул, сирена
+    night = lp_fast(np.cumsum(rng.uniform(-1, 1, n)) * 0.002, 250) * 0.8
+    night = (night - np.mean(night)) * 0.5
+    chirp = np.sin(2 * np.pi * 4300 * tt) * (0.5 + 0.5 * sq(32, tt, 0.4)) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.7 * tt)) * 0.012
+    chirp2 = np.sin(2 * np.pi * 5100 * tt) * (0.5 + 0.5 * sq(27, tt, 0.35)) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.43 * tt + 1)) * 0.009
+    night += chirp + chirp2
+    st = t(6.0); siren = np.sin(2 * np.pi * (650 + 250 * np.sin(2 * np.pi * 0.5 * st)) * st) * np.sin(np.pi * st / 6.0) ** 2 * 0.02
+    place(night, lp_fast(siren, 1500), 14.0)
+    out["amb_night"] = loopify(night)
+    # волны
+    L2 = 24.0; n2 = int(L2 * SR); tt2 = t(L2)
+    waves = bandnoise(n2, 150, 2500) * (0.35 + 0.65 * (0.5 + 0.5 * np.sin(2 * np.pi * tt2 / 6.0)) ** 3) * 0.3
+    out["amb_waves"] = loopify(waves)
+    # комната: гул кондиционера
+    L3 = 12.0; tt3 = t(L3)
+    room = bandnoise(len(tt3), 60, 400) * 0.08 + np.sin(2 * np.pi * 60 * tt3) * 0.012
+    out["amb_room"] = loopify(room)
+    # бар: гомон, звон стаканов
+    L4 = 24.0; n4 = int(L4 * SR); tt4 = t(L4)
+    bar = np.zeros(n4)
+    for i in range(7):
+        v = bandnoise(n4, 250, 1600) * (0.5 + 0.5 * np.sin(2 * np.pi * rng.uniform(0.6, 2.3) * tt4 + rng.uniform(0, 6))) ** 2
+        bar += v * 0.05
+    for i in range(9):
+        ct = t(0.4); f0 = rng.uniform(2500, 4000)
+        clink = (np.sin(2 * np.pi * f0 * ct) + 0.5 * np.sin(2 * np.pi * f0 * 2.7 * ct)) * np.exp(-ct * 14) * 0.03
+        place(bar, clink, rng.uniform(0, L4 - 1))
+    out["amb_bar"] = loopify(bar)
+    return out
+
 def main():
-    write("music_city", track_city()); write("music_tension", track_tension())
-    write("music_ritual", track_ritual()); write("music_title", track_title())
     for k, v in sfx().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
+    tt = t(0.5); write("sfx_horn", (sq(410, tt, 0.5) * 0.5 + sq(495, tt, 0.5) * 0.5) * env(len(tt), 0.01, 0.05, 0.8, 0.08) * 0.25, ogg=False)
+    for k, v in ambience().items(): write(k, v)
     print("ok")
 
 if __name__ == "__main__":

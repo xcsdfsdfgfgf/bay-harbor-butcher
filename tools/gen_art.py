@@ -225,6 +225,106 @@ def parking(cv, x, y, w, h, md=None, cars=0):
         paste(cv, im, sx, sy)
         if md: md.solid(sx + 1, sy + 2, 8, 15)
 
+
+# ---------------------------------------------------------------- уличные мелочи
+def planter_palm(cv, over, md, x, y):
+    cv.rect(x - 3, y - 2, 7, 5, P["dbrown"]); cv.rect(x - 2, y - 1, 5, 3, P["dgreen"]); cv.hline(x - 3, y - 2, 7, P["brown"])
+    md.solid(x - 3, y - 2, 7, 5)
+    palm(cv, over, x, y, 26)
+
+def hydrant(cv, md, x, y):
+    cv.rect(x, y - 4, 3, 5, P["rust"]); cv.rect(x - 1, y - 2, 5, 1, P["rust"]); cv.px(x + 1, y - 5, P["cream"]); md.solid(x, y - 2, 3, 3)
+
+def trash(cv, md, x, y):
+    cv.rect(x, y - 5, 5, 6, P["dgreen"]); cv.hline(x, y - 5, 5, P["olive"]); cv.px(x + 2, y - 6, P["cream"]); md.solid(x, y - 3, 5, 4)
+
+def bench(cv, md, x, y, horiz=True):
+    if horiz:
+        cv.rect(x, y - 3, 14, 3, P["dbrown"]); cv.hline(x, y - 4, 14, P["brown"]); md.solid(x, y - 3, 14, 3)
+    else:
+        cv.rect(x, y - 10, 3, 14, P["dbrown"]); cv.vline(x - 1, y - 10, 14, P["brown"]); md.solid(x, y - 10, 3, 14)
+
+def newsbox(cv, md, x, y):
+    cv.rect(x, y - 7, 6, 8, P["blue"]); cv.rect(x + 1, y - 6, 4, 3, P["cream"]); cv.hline(x, y, 6, P["navy"]); md.solid(x, y - 3, 6, 4)
+
+def payphone(cv, over, md, x, y):
+    cv.rect(x, y - 3, 6, 4, P["grey"])
+    for i in range(4, 14): over.rect(x, y - i, 6, 1, P["stone"] if i < 12 else P["teal"])
+    over.rect(x + 1, y - 10, 4, 4, P["dark"]); md.solid(x, y - 3, 6, 4)
+
+def busstop(cv, over, md, x, y):
+    cv.rect(x, y - 3, 26, 4, P["grey"]); bench(cv, md, x + 6, y, True)
+    for i in range(4, 14): over.px(x, y - i, P["dark"]); over.px(x + 25, y - i, P["dark"])
+    over.rect(x - 1, y - 16, 28, 3, P["teal"]); over.rect(x, y - 13, 26, 1, (120, 160, 170, 160))
+    over.rect(x + 28, y - 16, 4, 4, P["yellow"]); over.px(x + 29, y - 15, P["ink"]); over.px(x + 30, y - 15, P["ink"])
+
+def hotdog(cv, over, md, x, y):
+    cv.rect(x, y - 6, 14, 7, P["cream"]); cv.rect(x, y - 6, 14, 2, P["rust"]); cv.px(x + 2, y + 1, P["dark"]); cv.px(x + 11, y + 1, P["dark"])
+    over.ellipse(x - 2, y - 18, 18, 8, P["yellow"]); over.ellipse(x + 2, y - 17, 10, 5, P["rust"]); over.vline(x + 7, y - 11, 5, P["dark"])
+    md.solid(x, y - 5, 14, 6)
+
+def bikerack(cv, md, x, y):
+    for i in range(3):
+        cv.ellipse(x + i * 6, y - 4, 5, 5, P["dark"]); cv.px(x + i * 6 + 2, y - 2, P["rust"])
+    md.solid(x, y - 4, 17, 4)
+
+def mailbox(cv, md, x, y):
+    cv.rect(x, y - 6, 5, 7, P["navy"]); cv.hline(x, y - 6, 5, P["blue"]); md.solid(x, y - 3, 5, 4)
+
+def street_props(cv, over, lights, md):
+    # пальмы в кадках вдоль тротуаров (у бордюра)
+    for (y, xs) in [(310, range(70, 1560, 110)), (346, range(110, 1560, 110)), (630, range(60, 1560, 120)), (666, range(120, 1560, 130))]:
+        for x in xs:
+            if any(abs(x - c) < 26 for c in (408, 824, 1224)): continue
+            if R.random() < 0.75: planter_palm(cv, over, md, x, y + 1)
+    # гидранты, урны, газеты, почта, велосипеды — у кромки домов
+    spots = [(150, 300), (520, 300), (900, 300), (1300, 300), (240, 616), (480, 616), (760, 616), (1100, 616), (1500, 616), (90, 350), (980, 350), (1400, 350)]
+    for i, (x, y) in enumerate(spots):
+        [hydrant, trash, mailbox, trash, hydrant, trash][i % 6](cv, md, x, y)
+    newsbox(cv, md, 600, 300); md.interact("news", 596, 290, 14, 14, "Газетный автомат")
+    newsbox(cv, md, 286, 616)
+    payphone(cv, over, md, 790, 300); md.interact("payphone", 786, 290, 14, 14, "Телефон-автомат")
+    busstop(cv, over, md, 460, 350); md.interact("bus", 458, 340, 32, 14, "Остановка автобуса")
+    busstop(cv, over, md, 1040, 670); md.interact("bus2", 1038, 660, 32, 14, "Остановка автобуса")
+    hotdog(cv, over, md, 870, 496); md.interact("hotdog", 866, 486, 22, 16, "Тележка с хот-догами")
+    bikerack(cv, md, 340, 612); bikerack(cv, md, 740, 296)
+    # баскетбольная площадка (B2)
+    cv.rect(566, 380, 116, 84, P["rust"]); cv.frame(566, 380, 116, 84, P["cream"]); cv.vline(624, 380, 84, P["cream"])
+    cv.ellipse(612, 410, 24, 24, P["rust"]); cv.d.ellipse([612, 410, 635, 433], outline=P["cream"])
+    for (hx_, hy_) in [(568, 418), (676, 418)]:
+        cv.rect(hx_, hy_, 4, 8, P["cream"]); cv.px(hx_ + 1, hy_ + 3, P["rust"])
+    md.solid(568, 418, 4, 8); md.solid(676, 418, 4, 8)
+    # детская площадка в парке
+    cv.rect(1090, 380, 80, 60, P["tan"]); cv.speckle(1090, 380, 80, 60, [P["brown"]], 0.1)
+    cv.rect(1100, 390, 6, 22, P["teal"]); cv.rect(1100, 390, 6, 4, P["yellow"]); cv.rect(1100, 412, 16, 4, P["rust"])
+    for i in range(3): cv.vline(1130 + i * 10, 392, 14, P["dark"])
+    cv.hline(1128, 392, 24, P["dark"]); cv.rect(1129, 404, 4, 2, P["pink"]); cv.rect(1149, 404, 4, 2, P["teal"])
+    cv.ellipse(1150, 420, 14, 14, P["pink"]); md.solid(1100, 390, 16, 26); md.solid(1150, 420, 14, 14)
+    # свалка на пустыре (A4)
+    for (x, y) in [(1470, 250), (1500, 260), (1530, 240)]:
+        cv.ellipse(x, y, 10, 6, P["black"]); cv.ellipse(x + 3, y + 1, 4, 3, P["dark"]); md.solid(x, y, 10, 6)
+    cv.rect(1520, 120, 24, 14, P["tan"]); cv.speckle(1520, 120, 24, 14, [P["brown"], P["dbrown"]], 0.3)
+    cv.rect(1452, 100, 3, 80, P["grey"])
+    for i in range(1452, 1552, 6): cv.rect(i, 98, 2, 6, P["stone"])
+    for (gx, gy, gc) in [(1460, 104, "pink"), (1490, 106, "teal"), (1520, 102, "yellow")]:
+        cv.rect(gx, gy, 18, 3, P[gc]); cv.rect(gx + 4, gy + 3, 8, 2, P[gc])
+    # граффити в переулке бара
+    for (gx, gy, gc) in [(699, 400, "pink"), (699, 440, "teal"), (699, 580, "yellow")]:
+        cv.rect(gx, gy, 3, 14, P[gc]); cv.rect(gx + 3, gy + 4, 2, 6, P[gc])
+    # пляж: полотенца и загорающие, волейбол
+    for (x, y, c) in [(150, 760, "pink"), (330, 745, "teal"), (520, 770, "yellow"), (700, 752, "rust"), (930, 765, "blue"), (1150, 748, "pink")]:
+        cv.rect(x, y, 10, 16, P[c]); cv.hline(x, y + 3, 10, P["cream"])
+        cv.ellipse(x + 2, y + 1, 6, 5, P["skin"]); cv.rect(x + 3, y + 5, 4, 8, P["skin"]); cv.rect(x + 3, y + 8, 4, 2, P[R.choice(["navy", "rust", "teal"])])
+        md.solid(x, y + 2, 10, 12)
+    for i in range(30): cv.px(820 + i, 724, P["cream"])
+    cv.vline(820, 716, 14, P["dark"]); cv.vline(850, 716, 14, P["dark"]); md.solid(820, 726, 2, 4); md.solid(850, 726, 2, 4)
+    # марина: ящики, бочки, лавка с наживкой
+    for (x, y) in [(1262, 708), (1272, 708), (1262, 716), (1580, 712)]:
+        cv.rect(x, y, 8, 7, P["brown"]); cv.frame(x, y, 8, 7, P["dbrown"]); md.solid(x, y, 8, 7)
+    for (x, y) in [(1560, 708), (1568, 714)]:
+        cv.ellipse(x, y, 7, 8, P["navy"]); cv.hline(x, y + 3, 7, P["blue"]); md.solid(x, y, 7, 8)
+    building(cv, lights, md, 1300, 676, 60, 14, 14, roof="cream", fac="teal", win="ink", floors=1, deco="tile", lit=0.6, solid=True)
+
 # ================================================================ ГОРОД
 def gen_city():
     W, H = 1600, 1024
@@ -237,10 +337,37 @@ def gen_city():
     road = shade(P["sand"], 0.84)
     for (a, b) in HR: cv.rect(0, a, W, b - a, road); cv.speckle(0, a, W, b - a, [shade(road, 0.94), shade(road, 1.05)], 0.05)
     for (a, b) in VR: cv.rect(a, 0, b - a, 672, road); cv.speckle(a, 0, b - a, 672, [shade(road, 0.94), shade(road, 1.05)], 0.05)
+    walk = shade(P["sand"], 1.06)
+    def sidewalk_h(y0, y1):
+        cv.rect(0, y0, W, y1 - y0, walk)
+        for x in range(0, W, 8): cv.vline(x, y0, y1 - y0, shade(walk, 0.95))
+    def sidewalk_v(x0, x1, y0=0, y1=672):
+        cv.rect(x0, y0, x1 - x0, y1 - y0, walk)
+        for y in range(y0, y1, 8): cv.hline(x0, y, x1 - x0, shade(walk, 0.95))
+    for (a, b) in HR:
+        if a > 0: sidewalk_h(a, a + 8)
+        sidewalk_h(b - 8, b)
+    for (a, b) in VR:
+        if a > 0: sidewalk_v(a, a + 8)
+        if b < W: sidewalk_v(b - 8, b)
+    # бордюры
+    for (a, b) in HR:
+        if a > 0: cv.hline(0, a + 8, W, P["dark"]); cv.hline(0, a + 9, W, shade(road, 0.85))
+        cv.hline(0, b - 9, W, shade(walk, 0.8)); cv.hline(0, b - 8, W, P["dark"])
+    for (a, b) in VR:
+        if a > 0: cv.vline(a + 8, 0, 672, P["dark"])
+        if b < W: cv.vline(b - 9, 0, 672, P["dark"])
+    # люки
+    for _ in range(26):
+        if R.random() < 0.5:
+            a, b = R.choice(HR[1:]); mx, my = R.randrange(20, W - 20), (a + b) // 2 + R.choice([-8, 8])
+        else:
+            a, b = R.choice(VR[1:4]); mx, my = (a + b) // 2 + R.choice([-8, 8]), R.randrange(50, 600)
+        cv.ellipse(mx - 3, my - 2, 6, 5, shade(road, 0.7)); cv.hline(mx - 2, my, 4, shade(road, 0.6))
     # разметка дорог
     for (a, b) in HR:
         mid = (a + b) // 2
-        for x in range(0, W, 16): cv.rect(x, mid, 8, 1, P["cream"])
+        for x in range(0, W, 16): cv.rect(x, mid, 8, 1, P["cream"] if a == 0 else P["yellow"])
         cv.hline(0, a + 6, W, shade(P["sand"], 0.9)); cv.hline(0, b - 7, W, shade(P["sand"], 0.9))
     for (a, b) in VR:
         mid = (a + b) // 2
@@ -345,7 +472,6 @@ def gen_city():
     cv.rect(588, 520, 84, 14, P["ink"]); cv.frame(588, 520, 84, 14, P["pink"])
     for i in range(594, 666, 6): cv.rect(i, 524, 4, 6, P["teal"] if i % 12 else P["pink"])
     lights.rect(580, 514, 100, 28, (255, 90, 170, 110)); lights.rect(600, 610, 60, 10, (90, 230, 220, 60))
-    for (tx, ty) in [(600, 470), (680, 470)]: palm(cv, over, tx, ty)
     building(cv, lights, md, 720, 504, 72, 48, 60, roof="stone", fac="cream", win="navy", door_x=756, awning=("blue", "cream"), floors=2)
     # переулок к задней двери бара
     cv.rect(698, 360, 20, 256, shade(P["sand"], 0.85)); cv.speckle(698, 360, 20, 256, [P["grey"], P["dbrown"]], 0.06)
@@ -440,21 +566,7 @@ def gen_city():
     building(cv, lights, md, 1268, 374, 84, 44, 40, roof="tan", fac="pink", win="navy", deco="tile", floors=2, lit=0.35)
     building(cv, lights, md, 1446, 374, 96, 40, 40, roof="stone", fac="cream", win="navy", deco="tile", floors=2, lit=0.35)
     building(cv, lights, md, 724, 384, 66, 40, 40, roof="cream", fac="teal", win="navy", floors=2, lit=0.4)
-    # пальмы вдоль улиц
-    for x in range(60, 1560, 96):
-        if 690 < x < 730 or 1110 < x < 1150: continue
-        if R.random() < 0.8: palm(cv, over, x, 366, 24)
-    # припаркованные машины вдоль вертикальных улиц
-    for (a, b) in VR[1:4]:
-        for (y0, y1) in [(48, 296), (360, 616)]:
-            y = y0 + R.randrange(0, 10)
-            while y < y1 - 20:
-                if R.random() < 0.45:
-                    side = R.random() < 0.5
-                    cx = a + 3 if side else b - 13
-                    paste(cv, car_sprite(R.choice(["cream", "navy", "wine", "stone", "teal", "tan", "ink", "rust", "blue"])), cx, y)
-                    md.solid(cx + 1, y + 2, 8, 15)
-                y += 24
+    street_props(cv, over, lights, md)
     # вышка спасателей
     tw = Canvas(30, 34)
     tw.rect(4, 20, 2, 14, P["cream"]); tw.rect(24, 20, 2, 14, P["cream"]); tw.rect(14, 24, 2, 10, P["cream"])
@@ -486,19 +598,24 @@ def gen_city():
     S = {"apt": (200, 626), "metro": (676, 306), "carwash": (1132, 306), "abandoned": (1372, 306), "rayhouse": (1350, 626),
          "raygarage": (1446, 626), "bar": (630, 626), "bar_back": (708, 548), "rita": (122, 306), "car": (246, 664), "boat": (1303, 870)}
     for k, (x, y) in S.items(): md.spawn(k, x, y)
-    md.path("ray_home_work", [(1350, 626), (1350, 648), (1224, 648), (1224, 328), (1132, 328), (1132, 300)])
+    md.path("ray_home_work", [(1350, 622), (1350, 628), (1244, 628), (1244, 348), (1132, 348), (1132, 308), (1132, 300)])
     md.path("ray_work_home", list(reversed(md.d["paths"]["ray_home_work"])))
-    md.path("ray_home_bar", [(1350, 626), (1350, 652), (640, 652), (630, 626)])
-    md.path("ray_bar_home", [(630, 626), (640, 640), (1350, 640), (1350, 626)])
-    md.path("ray_home_marina", [(1350, 626), (1350, 652), (1440, 652), (1440, 690), (1507, 690), (1507, 716), (1507, 860)])
+    md.path("ray_home_bar", [(1350, 622), (1350, 628), (630, 628), (630, 620)])
+    md.path("ray_bar_home", list(reversed(md.d["paths"]["ray_home_bar"])))
+    md.path("ray_home_marina", [(1350, 622), (1350, 668), (1440, 668), (1440, 690), (1507, 690), (1507, 716), (1507, 860)])
     md.path("ray_marina_home", list(reversed(md.d["paths"]["ray_home_marina"])))
-    md.path("patrol", [(408, 328), (1224, 328), (1224, 648), (408, 648)])
-    md.path("civ_a", [(60, 312), (380, 312), (380, 640), (60, 640)])
-    md.path("civ_b", [(440, 344), (790, 344), (790, 632), (440, 632)])
-    md.path("civ_c", [(860, 312), (1190, 312), (1190, 660), (860, 660)])
-    md.path("civ_d", [(100, 690), (1200, 690)])
-    md.path("civ_e", [(1260, 344), (1550, 344), (1550, 660), (1260, 660)])
-    md.path("civ_f", [(1026, 360), (1026, 610), (860, 486), (1190, 486)])
+    md.path("patrol", [(416, 336), (1232, 336), (1232, 640), (400, 640)])
+    def loop(x0, y0, x1, y1): return [(x0 - 8, y0 - 8), (x1 + 8, y0 - 8), (x1 + 8, y1 + 8), (x0 - 8, y1 + 8)]
+    for i, (k, b) in enumerate(blocks.items()):
+        md.path("civ_" + k, loop(*b))
+    md.path("civ_beach", [(60, 690), (1240, 690)])
+    md.path("civ_park", [(1023, 364), (1023, 610), (860, 486), (1190, 486)])
+    # трафик: правостороннее движение
+    md.d["traffic"] = [
+        [[-30, 336], [1630, 336]], [[1630, 320], [-30, 320]], [[-30, 656], [1630, 656]], [[1630, 640], [-30, 640]],
+        [[400, -30], [400, 656], [1630, 656]], [[1630, 640], [832, 640], [832, -30]], [[1216, -30], [1216, 640], [-30, 640]],
+        [[-30, 656], [416, 656], [416, -30]], [[-30, 20], [1630, 20]], [[1232, 656], [1232, -30]], [[816, -30], [816, 336], [1630, 336]],
+    ]
     save(cv.im, "maps", "city.png"); save(over.im, "maps", "city_over.png"); save(lights.im, "maps", "city_lights.png")
     save_json(md.d, "maps", "city.json")
     # миникарта
@@ -1076,6 +1193,10 @@ def gen_scenes():
     save(cgc.im, "sprites", "boat_coast.png")
     bag = Canvas(10, 10); bag.ellipse(0, 1, 10, 9, P["black"]); bag.rect(4, 0, 2, 3, P["dark"]); bag.px(3, 3, P["grey"])
     save(bag.im, "sprites", "bag.png")
+    sheet = Image.new("RGBA", (10 * 9, 18), CLEAR)
+    for i, col in enumerate(["cream", "navy", "wine", "stone", "teal", "tan", "ink", "rust", "blue"]):
+        sheet.alpha_composite(car_sprite(col), (i * 10, 0))
+    save(sheet, "sprites", "cars.png")
 
     # титульный фон: ночной Майами
     c = Canvas(W, H, P["ink"])
@@ -1114,7 +1235,38 @@ def gen_scenes():
     s = Canvas(14, 6); s.rect(0, 0, 14, 6, (220, 230, 235, 120)); s.frame(0, 0, 14, 6, P["grey"])
     save(s.im, "ui", "slide_empty.png")
 
+def gen_paper():
+    # пробка
+    c = Canvas(452, 250, hx("a87a52"))
+    for _ in range(9000):
+        c.px(R.randrange(452), R.randrange(250), R.choice([hx("8e6340"), hx("c09066"), hx("7a5236"), hx("b9875c")]))
+    for _ in range(140):
+        x, y = R.randrange(452), R.randrange(250); c.rect(x, y, R.randrange(1, 3), 1, hx("6e4a30"))
+    save(c.im, "ui", "cork.png")
+    # бумага в линейку (блокнот)
+    c = Canvas(300, 220, hx("f4efdf"))
+    for y in range(24, 220, 11): c.hline(0, y, 300, hx("b9c8dc"))
+    c.vline(26, 0, 220, hx("d98b8b"))
+    for _ in range(600): c.px(R.randrange(300), R.randrange(220), hx("e8e1cc"))
+    save(c.im, "ui", "notebook.png")
+    # бумага карты
+    c = Canvas(480, 270, hx("e3d3ad"))
+    for _ in range(5000): c.px(R.randrange(480), R.randrange(270), R.choice([hx("d6c49a"), hx("ecdfbf"), hx("cdb88b")]))
+    for x in (160, 320): c.vline(x, 0, 270, hx("c9b68a")); c.vline(x + 1, 0, 270, hx("efe4c6"))
+    c.hline(0, 135, 480, hx("c9b68a")); c.hline(0, 136, 480, hx("efe4c6"))
+    save(c.im, "ui", "mappaper.png")
+    # газета
+    c = Canvas(360, 200, hx("ebe4cf"))
+    for _ in range(3000): c.px(R.randrange(360), R.randrange(200), hx("dcd3ba"))
+    for y in range(92, 196, 5):
+        for x0 in (14, 128, 242):
+            c.hline(x0, y, R.randrange(70, 104), hx("9a9384"))
+    c.rect(14, 40, 104, 46, hx("8a8476")); c.rect(16, 42, 100, 42, hx("b3ab98"))
+    c.ellipse(46, 48, 30, 34, hx("8a8476"))
+    save(c.im, "ui", "newspaper.png")
+
 def main():
+    gen_paper()
     gen_city(); gen_apt(); gen_lab(); gen_carwash(); gen_rayhouse(); gen_bar(); gen_abandoned()
     gen_chars(); gen_portraits(); gen_scenes()
     print("ok")

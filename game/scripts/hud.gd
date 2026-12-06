@@ -19,6 +19,10 @@ var hold_lbl: Label
 var vignette: ColorRect
 var sneak_lbl: Label
 var wait_lbl: Label
+var mono_hint: Label
+var mono_speed := 40.0
+var mono_top := false
+var mono_who := ""
 
 func _ready() -> void:
 	UI.full(self)
@@ -89,6 +93,7 @@ func _ready() -> void:
 	var mvb := VBoxContainer.new(); mvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mvb.add_theme_constant_override("separation", 0); mh.add_child(mvb)
 	mono_name = UI.label("", 7, UI.TAN, true); mvb.add_child(mono_name)
 	mono_text = UI.rich("", 8); mono_text.custom_minimum_size = Vector2(340, 0); mvb.add_child(mono_text)
+	mono_hint = UI.label("E — дальше", 6, UI.STONE); mono_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; mvb.add_child(mono_hint)
 	mono_panel.visible = false; add_child(mono_panel)
 
 	toast_box = VBoxContainer.new(); toast_box.position = Vector2(300, 64); toast_box.size = Vector2(176, 100)
@@ -113,6 +118,12 @@ func refresh() -> void:
 	(vignette.material as ShaderMaterial).set_shader_parameter("amount", clampf((u - 55.0) / 45.0, 0.0, 1.0) * 0.85)
 
 func _goal() -> String:
+	var ns := Game.next_steps()
+	var g: String = "→ " + ns[0] if ns.size() > 0 else ""
+	var p0 := Game.proof_count()
+	return "Рэй · доказательства %d/2 · плёнка %d/6\n%s" % [p0, Game.wrap_count(), g]
+
+func _goal_old() -> String:
 	if Game.has("ray_dead"):
 		if Game.bags > 0 and not Game.has("bags_dumped"):
 			return "Цель: утопить мешки в Гольфстриме (лодка в марине)"
@@ -146,22 +157,34 @@ func _next_mono() -> void:
 		mono_panel.visible = false
 		return
 	var m = mono_queue.pop_front()
+	mono_who = m[1]
 	mono_panel.visible = true
+	var st := UI.style(Color(UI.INK, 0.94), Color("7d8cc4") if m[1] == "harry" else UI.STONE, 1, 5)
+	if m[1] == "harry": st.bg_color = Color("141a33", 0.95)
+	mono_panel.add_theme_stylebox_override("panel", st)
 	mono_port.texture = UI.portrait(m[1])
 	mono_name.text = Data.NAMES.get(m[1], "") + (" (мысли)" if m[1] == "dexter" else " (голос в голове)" if m[1] == "harry" else "")
 	mono_text.text = ("[i]%s[/i]" % m[0]) if m[1] == "harry" else m[0]
 	mono_text.visible_characters = 0
 	mono_chars = 0.0
-	mono_timer = 3.0 + m[0].length() * 0.045
+	var vlen := AudioMan.voice(m[1], m[0])
+	var n: int = m[0].length()
+	if vlen > 0.0:
+		mono_speed = n / max(vlen * 0.9, 0.5)
+		mono_timer = 1.6
+	else:
+		mono_speed = 30.0
+		mono_timer = 2.5 + n * 0.05
 	if m[1] == "harry":
-		AudioMan.sfx("whisper", -4)
+		AudioMan.sfx("whisper", -8)
 
 func _process(delta: float) -> void:
 	mono_panel.modulate.a = 0.0 if Game.time_paused else 1.0
+	_place_mono(delta)
 	if mono_panel.visible and not Game.time_paused:
-		mono_chars += delta * 55.0
+		mono_chars += delta * mono_speed
 		mono_text.visible_characters = int(mono_chars)
-		if mono_chars >= mono_text.get_total_character_count():
+		if mono_chars >= mono_text.get_total_character_count() and not AudioMan.voice_playing():
 			mono_timer -= delta
 			if mono_timer <= 0:
 				_next_mono()
@@ -171,11 +194,22 @@ func _process(delta: float) -> void:
 func skip_mono() -> bool:
 	if not mono_panel.visible:
 		return false
-	if mono_chars < mono_text.get_total_character_count():
-		mono_chars = 9999
-	else:
-		_next_mono()
+	AudioMan.stop_voice()
+	_next_mono()
 	return true
+
+func _place_mono(delta: float) -> void:
+	## монолог уходит наверх, если игрок внизу экрана (не закрывает двери)
+	var w = get_parent().get_parent().world if get_parent() and get_parent().get_parent() and "world" in get_parent().get_parent() else null
+	var top := false
+	if w and is_instance_valid(w) and w.player:
+		var sy: float = w.player.get_global_transform_with_canvas().origin.y
+		top = sy > 150.0
+	var ty := 58.0 if top else 218.0
+	mono_panel.position.y = lerpf(mono_panel.position.y, ty, clampf(delta * 10.0, 0, 1))
+	prompt_lbl.position.y = 204.0 if top else 204.0
+	if not top and mono_panel.visible:
+		prompt_lbl.position.y = 204.0
 
 func toast(t: String) -> void:
 	var p := UI.panel(Color(UI.INK, 0.88), UI.TAN)
@@ -184,9 +218,12 @@ func toast(t: String) -> void:
 	toast_box.add_child(p)
 	AudioMan.sfx("blip", -8)
 	var tw := create_tween()
-	tw.tween_interval(4.5)
+	tw.tween_interval(6.0)
 	tw.tween_property(p, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(p.queue_free)
-	while toast_box.get_child_count() > 4:
+	for c in toast_box.get_children():
+		if c != p and c.get_child(0).text == t:
+			p.queue_free(); return
+	while toast_box.get_child_count() > 3:
 		toast_box.get_child(0).queue_free()
 		break

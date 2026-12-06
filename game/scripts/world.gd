@@ -66,6 +66,68 @@ class Patrol extends Node2D:
 		if v.length() > 95.0 * Game.diff_mult("vision"): return false
 		return rad_to_deg(abs(heading.angle_to(v))) < 22.0
 
+class Car extends AnimatableBody2D:
+	var pts: Array = []
+	var i := 1
+	var spd := 68.0
+	var cur_spd := 68.0
+	var heading := Vector2.RIGHT
+	var spr: Sprite2D
+	var world: Node
+	var honked := 0.0
+	var done := false
+	func setup(tex: Texture2D, frame: int, route: Array, w: Node, start_t := 0.0) -> void:
+		world = w
+		for p in route: pts.append(Vector2(p[0], p[1]))
+		spr = Sprite2D.new(); spr.texture = tex; spr.hframes = 9; spr.frame = frame; add_child(spr)
+		var cs := CollisionShape2D.new(); var r := RectangleShape2D.new(); r.size = Vector2(8, 15); cs.shape = r; add_child(cs)
+		collision_layer = 1; collision_mask = 0
+		sync_to_physics = false
+		position = pts[0]
+		if start_t > 0:
+			var total := 0.0
+			for k in pts.size() - 1: total += pts[k].distance_to(pts[k + 1])
+			var d := start_t * total
+			for k in pts.size() - 1:
+				var L: float = pts[k].distance_to(pts[k + 1])
+				if d <= L:
+					position = pts[k].lerp(pts[k + 1], d / L); i = k + 1; break
+				d -= L
+		heading = (pts[i] - position).normalized() if i < pts.size() else Vector2.RIGHT
+		spd = randf_range(55, 80); cur_spd = spd
+	func _physics_process(delta: float) -> void:
+		if done or i >= pts.size():
+			done = true; return
+		var tgt: Vector2 = pts[i]
+		var v := tgt - position
+		if v.length() < 3.0:
+			i += 1; return
+		heading = heading.lerp(v.normalized(), 0.25).normalized()
+		rotation = heading.angle() + PI / 2.0
+		var want := spd
+		# тормозим перед игроком и машинами
+		var block := false
+		var pl = world.player
+		if pl:
+			var rel: Vector2 = pl.position - position
+			var ahead := rel.dot(heading); var side: float = abs(rel.cross(heading))
+			if ahead > 0 and ahead < 26 and side < 9:
+				block = true
+				honked -= delta
+				if honked <= 0:
+					honked = 3.0; AudioMan.sfx("horn", -8)
+		for c in world.cars:
+			if c == self or not is_instance_valid(c): continue
+			var rel2: Vector2 = c.position - position
+			if rel2.dot(heading) > 0 and rel2.dot(heading) < 24 and abs(rel2.cross(heading)) < 6:
+				block = true; break
+		if block: want = 0.0
+		cur_spd = move_toward(cur_spd, want, delta * 160.0)
+		position += heading * cur_spd * delta
+
+var cars: Array = []
+var car_tex: Texture2D
+
 func setup(m: Node, id: String, spawn: String) -> void:
 	main = m; map_id = id; spawn_name = spawn
 
@@ -204,9 +266,10 @@ func _sync_npcs(first := false) -> void:
 	match map_id:
 		"city":
 			if st.map == "city": want["ray"] = "ray"
-			var n := 6 if (m >= 7 * 60 and m < 18 * 60) else (4 if (m >= 18 * 60 and m < 22 * 60) else 2)
-			var keys := ["civ_a", "civ_b", "civ_c", "civ_d", "civ_e", "civ_f"]
+			var n := 11 if (m >= 7 * 60 and m < 18 * 60) else (7 if (m >= 18 * 60 and m < 23 * 60) else 3)
+			var keys := ["civ_A1", "civ_B2", "civ_beach", "civ_A2", "civ_B3", "civ_park", "civ_A3", "civ_B1", "civ_B4", "civ_A4", "civ_beach"]
 			for i in n: want["civ%d" % i] = keys[i]
+			_sync_traffic(11 if (m >= 7 * 60 and m < 20 * 60) else (6 if (m >= 20 * 60 or m < 1 * 60) else 2))
 			if (m >= 22 * 60 or m < 5 * 60) and patrol == null:
 				_spawn_patrol()
 			elif not (m >= 22 * 60 or m < 5 * 60) and patrol != null:
@@ -265,6 +328,23 @@ func _sync_npcs(first := false) -> void:
 					a.view_range = 70.0; a.fov_deg = 110.0
 	if ray:
 		ray.data["mode"] = st.mode
+
+func _sync_traffic(n: int) -> void:
+	if not md.has("traffic"): return
+	if car_tex == null: car_tex = load("res://assets/sprites/cars.png")
+	cars = cars.filter(func(c):
+		if not is_instance_valid(c): return false
+		if c.done: c.queue_free(); return false
+		return true)
+	while cars.size() > n:
+		var c = cars.pop_back(); c.queue_free()
+	var first := cars.is_empty()
+	while cars.size() < n:
+		var c := Car.new()
+		var route: Array = md.traffic[randi() % md.traffic.size()]
+		c.setup(car_tex, randi() % 9, route, self, randf_range(0.0, 0.9) if first else 0.0)
+		actors.add_child(c)
+		cars.append(c)
 
 func _ray_target(st: Dictionary) -> Vector2:
 	match st.mode:
@@ -368,6 +448,7 @@ func _process(delta: float) -> void:
 		_sync_npcs()
 		_update_light()
 		_learn()
+		main._music_for_map()
 		if Game.urge >= 90: Game.mono("urge90")
 		elif Game.urge >= 70: Game.mono("urge70")
 		if map_id == "city" and Game.doakes_active() and not npcs.has("doakes_tail"):
@@ -652,6 +733,20 @@ func _interact(id: String) -> void:
 				Game.set_flag("photos_up"); Game.mono("photos_up", true); AudioMan.sfx("plastic"); _draw_room_state()
 		"city":
 			match id:
+				"news":
+					var t: String = Data.NEWS_GONE if Game.has("ray_dead") else Data.NEWS.get(Game.day, "")
+					main.show_note(t, "newspaper")
+				"payphone":
+					if Game.has("called_d%d" % Game.day): Game.toast("Хватит звонков на сегодня."); return
+					main.open_dialog("payphone", func():
+						if Game.has("called_today"):
+							Game.set_flag("called_d%d" % Game.day); Game.clear_flag("called_today")
+						)
+				"hotdog":
+					if Game.minute < 10 * 60 or Game.minute > 21 * 60: Game.toast("Тележка закрыта."); return
+					AudioMan.sfx("click"); Game.advance(10)
+					Game.mono_requested.emit(Data.HOTDOG[randi() % Data.HOTDOG.size()], "dexter")
+				"bus", "bus2": main.open_travel(true)
 				"car": main.open_travel()
 				"boat":
 					if Game.bags > 0 and not Game.has("bags_dumped"):
