@@ -866,6 +866,40 @@ class Interior:
             cv.rect(x, y, 30, 12, P["dbrown"]); cv.frame(x, y, 30, 12, shade(P["dbrown"], 0.6)); cv.rect(x + 2, y - 8, 26, 7, P["grey"])
             for i in range(5): cv.vline(x + 4 + i * 5, y - 7, 5, R.choice([P["rust"], P["stone"], P["yellow"]]))
             size = (30, 12)
+        elif kind == "puddles":
+            for i in range(kw.get("n", 6)):
+                pw, ph = R.randrange(8, 20), R.randrange(3, 7); px_, py_ = x + R.randrange(0, kw.get("w", 60)), y + R.randrange(0, kw.get("h", 30))
+                cv.ellipse(px_, py_, pw, ph, (92, 108, 120, 255)); cv.ellipse(px_ + 2, py_ + 1, max(2, pw - 6), max(1, ph - 3), (120, 142, 156, 255))
+                cv.px(px_ + pw // 3, py_ + 1, (200, 220, 230, 255))
+            size = (0, 0); solid = False
+        elif kind == "drain":
+            cv.rect(x, y, 14, 6, P["dark"]); cv.frame(x, y, 14, 6, P["grey"])
+            for i in range(1, 7): cv.vline(x + i * 2, y + 1, 4, P["black"])
+            size = (0, 0); solid = False
+        elif kind == "hosereel":
+            cv.rect(x, y, 4, 14, P["grey"]); cv.ellipse(x - 4, y + 1, 12, 12, P["yellow"]); cv.ellipse(x - 1, y + 4, 6, 6, P["ink"])
+            cv.hline(x + 6, y + 13, 10, P["yellow"]); cv.hline(x + 14, y + 14, 8, P["yellow"]); size = (8, 14)
+        elif kind == "bucket":
+            cv.rect(x, y, 8, 8, P["blue"]); cv.frame(x, y, 8, 8, shade(P["blue"], 0.6)); cv.hline(x + 1, y + 1, 6, (150, 190, 220, 255)); cv.hline(x, y - 2, 8, P["grey"]); size = (8, 8)
+        elif kind == "tires":
+            for i in range(3):
+                cv.ellipse(x, y - i * 4, 16, 10, P["black"]); cv.ellipse(x + 4, y + 2 - i * 4, 8, 5, P["dark"])
+            size = (16, 10)
+        elif kind == "soap":
+            for i, c in enumerate([P["pink"], P["teal"], P["yellow"]]):
+                cv.rect(x + i * 8, y, 7, 11, c); cv.frame(x + i * 8, y, 7, 11, shade(c, 0.6)); cv.rect(x + i * 8 + 2, y - 2, 3, 2, P["white"]); cv.hline(x + i * 8 + 1, y + 5, 5, P["white"])
+            size = (24, 11)
+        elif kind == "vacuum":
+            cv.rect(x, y - 10, 12, 20, P["rust"]); cv.frame(x, y - 10, 12, 20, shade(P["rust"], 0.6)); cv.rect(x + 2, y - 7, 8, 4, P["yellow"])
+            cv.px(x + 5, y - 1, P["white"]); cv.hline(x + 12, y + 4, 6, P["black"]); cv.vline(x + 17, y + 4, 8, P["black"]); size = (12, 10)
+        elif kind == "sign":
+            w_ = kw.get("w", 60)
+            cv.rect(x, y, w_, 12, P["ink"]); cv.frame(x, y, w_, 12, P[kw.get("col", "teal")])
+            cx = x + 4
+            while cx < x + w_ - 6:
+                cv.rect(cx, y + 3, 4, 6, P["cream"]); cx += 6
+            for r in range(26, 0, -4): self.lights.d.ellipse([x + w_ / 2 - r - w_ / 2, y + 6 - r * 0.5, x + w_ / 2 + r + w_ / 2, y + 6 + r * 0.5], fill=(120, 230, 220, int(22 * (1 - r / 26))))
+            size = (0, 0); solid = False
         elif kind == "ceilingfan_shadow":
             for a in range(4):
                 import math
@@ -943,6 +977,14 @@ def gen_carwash():
     for i in range(30, 250, 18): it.cv.rect(i, 210, 10, 2, P["navy"])
     it.furn("desk", 320, 80); it.furn("safe", 370, 150); it.furn("cabinet", 276, 70); it.furn("cabinet", 292, 70)
     it.furn("plant", 280, 196); it.furn("photo", 300, 34); it.furn("photo", 340, 34)
+    # детали v1.43: мокрый бокс мойки, хозяйство, офис
+    it.furn("puddles", 70, 120, w=150, h=80, n=9); it.furn("drain", 70, 196); it.furn("drain", 170, 196)
+    it.furn("hosereel", 34, 60); it.furn("soap", 210, 60); it.furn("bucket", 92, 176); it.furn("bucket", 104, 180)
+    it.furn("tires", 224, 176); it.furn("vacuum", 36, 182)
+    it.furn("sign", 92, 26, w=70); it.furn("corkboard", 360, 34, w=26)
+    it.furn("watercooler", 384, 66); it.furn("boxes", 368, 200); it.furn("rug", 300, 120, w=50, h=30)
+    for (lx, ly) in [(80, 110), (190, 110), (330, 110)]:
+        for r in range(44, 0, -4): it.lights.d.ellipse([lx - r, ly - r * 0.6, lx + r, ly + r * 0.6], fill=(220, 240, 255, int(28 * (1 - r / 44))))
     it.doorway_bottom(120, 226, 26, "Выйти на улицу", "city", "carwash")
     md = it.md
     md.interact("ledger", 316, 78, 44, 24, "Бухгалтерия на столе")
