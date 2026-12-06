@@ -17,6 +17,7 @@ const MG := {
 	"debnight": preload("res://scripts/mg_debnight.gd"),
 	"probe": preload("res://scripts/mg_probe.gd"),
 	"stop": preload("res://scripts/mg_stop.gd"),
+	"drug": preload("res://scripts/mg_drug.gd"),
 	"ritual": preload("res://scripts/mg_ritual.gd"),
 	"boat": preload("res://scripts/mg_boat.gd"),
 }

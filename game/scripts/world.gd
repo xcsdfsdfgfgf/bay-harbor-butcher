@@ -373,6 +373,20 @@ func _spawn_patrol() -> void:
 	patrol.z_index = 5
 	add_child(patrol)
 
+func start_drug() -> void:
+	main.open_mg("drug", {}, func(res: Dictionary):
+		Game.advance(10)
+		if res.get("ok", false):
+			Game.set_flag("ray_drugged_d%d" % Game.day)
+			Game.mono("drugged", true)
+			Game.toast("Рэй уйдёт из «Тики» около 22:30 — и до дома не дойдёт в сознании.")
+		else:
+			Game.set_flag("drug_fail_d%d" % Game.day)
+			Game.add_suspicion(10, "Видели, как ты лез в чужой стакан")
+			Game.add_trace("%s в «Тики» видел, как Декстер что-то сыпал в стакан Рэя" % str(res.get("seen_by", "Кто-то")), 2)
+			if str(res.get("seen_by", "")) == "Рэй": Game.set_flag("ray_wary")
+		)
+
 func nearest_door_id(p: Vector2) -> String:
 	var best := ""; var bd := 1e9
 	for d in md.doors:
@@ -603,7 +617,7 @@ func _ray_logic(delta: float) -> void:
 		else:
 			ray_wake_t = max(0.0, ray_wake_t - delta * 0.5)
 		return
-	var sees: bool = ray.can_see(player.position)
+	var sees: bool = ray.can_see(player.position) and not Game.ray_drugged()
 	if trespass and sees and not Game.has("ray_alarm_now"):
 		Game.set_flag("ray_alarm_now")
 		AudioMan.sfx("sting")
@@ -625,7 +639,7 @@ func ray_capture_prompt() -> String:
 	var d: float = ray.position.distance_to(player.position)
 	if d > (21.0 if ray.lying else 15.0): return ""
 	if Game.ray_state().mode in ["work"] and map_id == "carwash": return ""
-	var sees: bool = ray.can_see(player.position)
+	var sees: bool = ray.can_see(player.position) and not Game.ray_drugged()
 	if sees and not ray.lying:
 		return "E — напасть (он тебя видит)"
 	return "E — укол транквилизатора"
@@ -633,7 +647,7 @@ func ray_capture_prompt() -> String:
 func do_capture() -> void:
 	if not Game.has("has_kit"):
 		Game.mono("no_kit", true); return
-	var sees: bool = ray.can_see(player.position) and not ray.lying
+	var sees: bool = ray.can_see(player.position) and not ray.lying and not Game.ray_drugged()
 	if sees:
 		main.open_struggle(func(ok: bool):
 			if ok: _captured()
@@ -860,7 +874,16 @@ func _interact(id: String) -> void:
 		"bar":
 			match id:
 				"bartender":
-					if npcs.has("bartender"): main.open_dialog("bartender", Callable())
+					if npcs.has("bartender"):
+						var can: bool = Game.has("has_kit") and Game.ray_state().mode == "booth" and not Game.ray_drugged() and not Game.has("drug_fail_d%d" % Game.day)
+						if can: Game.set_flag("can_drug")
+						else: Game.clear_flag("can_drug")
+						main.open_dialog("bartender", func():
+							Game.clear_flag("can_drug")
+							if Game.has("drug_try"):
+								Game.clear_flag("drug_try")
+								start_drug()
+							)
 		"abandoned":
 			if id.begins_with("wrap"):
 				if Game.wraps.has(id): Game.toast("Здесь уже плёнка."); return

@@ -6,7 +6,7 @@ signal mono_requested(text: String, who: String)
 signal toast_requested(text: String)
 signal ending_requested(id: String)
 
-const VERSION := "v1.27"
+const VERSION := "v1.28"
 const DAY_NAMES := ["", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
 const DAY_SHORT := ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
 const MIN_PER_SEC := 1.2
@@ -326,6 +326,9 @@ func request_ending(id: String) -> void:
 	ending_requested.emit(id)
 
 # ------------------------------------------------------------------ расписание Рэя
+func ray_drugged() -> bool:
+	return has("ray_drugged_d%d" % day) or (has("ray_drugged_d%d" % (day - 1)) and minute < 7 * 60)
+
 func ray_state() -> Dictionary:
 	if has("ray_dead"):
 		return {"map": "none", "mode": "dead"}
@@ -351,6 +354,9 @@ func ray_state() -> Dictionary:
 		if m < 21 * 60 + 30: return {"map": "city", "mode": "walk", "path": "ray_work_home", "t": (m - 1260) / 30.0}
 	elif m < 18 * 60 + 30:
 		return {"map": "city", "mode": "walk", "path": "ray_work_home", "t": (m - 1080) / 30.0}
+	if (d == 2 or d == 4) and has("ray_drugged_d%d" % d):
+		if m >= 22 * 60 + 30 and m < 22 * 60 + 55: return {"map": "city", "mode": "walk", "path": "ray_bar_home", "t": (m - 1350) / 25.0}
+		if m >= 22 * 60 + 55: return {"map": "rayhouse", "mode": "sleep"}
 	if (d == 2 or d == 4) and not alert:
 		if m >= 21 * 60 and m < 21 * 60 + 20: return {"map": "city", "mode": "walk", "path": "ray_home_bar", "t": (m - 1260) / 20.0}
 		if m >= 21 * 60 + 20 and m < 23 * 60 + 30: return {"map": "bar", "mode": "booth"}

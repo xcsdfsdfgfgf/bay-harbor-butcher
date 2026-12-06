@@ -515,6 +515,36 @@ func run() -> void:
 		check(st2 != null and st2.get("near") != null, "патруль: остановил (%s)" % (st2.near if st2 and st2.get("near") != null else "-"))
 		if st2 and st2.get("near") != null: st2.badge(); st2._emit()
 		await wait(0.2)
+	# --- подсыпать в «Тики»
+	var got_g := [null]
+	var dg = load("res://scripts/mg_drug.gd").new()
+	main.overlay.add_child(dg); await wait(0.05)
+	dg.set_process(false)
+	dg.done.connect(func(r): got_g[0] = r, CONNECT_ONE_SHOT)
+	for wa in dg.watchers: wa.look = false; wa.warn = 0.0; wa.t = 99.0
+	for i in 20: dg.step(0.1, true)
+	for i in 30:
+		if got_g[0] != null: break
+		await wait(0.1)
+	check(got_g[0] != null and got_g[0].ok, "подсыпать: все отвернулись — получилось")
+	dg.queue_free(); got_g[0] = null
+	var dg2 = load("res://scripts/mg_drug.gd").new()
+	main.overlay.add_child(dg2); await wait(0.05)
+	dg2.set_process(false)
+	dg2.done.connect(func(r): got_g[0] = r, CONNECT_ONE_SHOT)
+	for wa in dg2.watchers: wa.look = false; wa.warn = 0.0; wa.t = 99.0
+	dg2.watchers[0].look = true
+	dg2.step(0.1, true)
+	for i in 30:
+		if got_g[0] != null: break
+		await wait(0.1)
+	check(got_g[0] != null and not got_g[0].ok and got_g[0].seen_by == "Бармен", "подсыпать: бармен заметил")
+	dg2.queue_free()
+	Game.new_game(1)
+	Game.set_flag("ray_drugged_d2"); Game.day = 2; Game.minute = 22 * 60 + 40
+	check(Game.ray_state().path == "ray_bar_home" and Game.ray_drugged(), "подсыпать: Рэй уходит раньше, одурманен")
+	Game.minute = 23 * 60
+	check(Game.ray_state().mode == "sleep", "подсыпать: дома спит")
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)
