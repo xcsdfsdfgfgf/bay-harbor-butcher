@@ -599,6 +599,10 @@ func run() -> void:
 			en.pick(0); en._emit()
 		await wait(0.1)
 	check(Game.schedule_known.has("boat"), "встреча: Хорхе выдал про лодку")
+	# --- ночная темнота в помещениях
+	await goto("rayhouse", "garage", 2, 60)
+	var cm: Color = main.world.cmod.color
+	check(cm.r < 0.3, "темнота: дом Рэя ночью тёмный (%.2f)" % cm.r)
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

@@ -12,6 +12,7 @@ var actors: Node2D
 var player
 var cam: Camera2D
 var cmod: CanvasModulate
+var eye_glow: Sprite2D
 var light_sprite: Sprite2D
 var deco: Node2D
 var npcs := {}
@@ -155,6 +156,12 @@ func _ready() -> void:
 	light_sprite = Sprite2D.new(); light_sprite.texture = load("res://assets/maps/%s_lights.png" % map_id); light_sprite.centered = false
 	var mat := CanvasItemMaterial.new(); mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD; light_sprite.material = mat
 	ll.add_child(light_sprite)
+	var gt := GradientTexture2D.new(); gt.width = 128; gt.height = 128; gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(0.5, 0.0)
+	var gr := Gradient.new(); gr.set_color(0, Color(0.55, 0.6, 0.8, 0.35)); gr.set_color(1, Color(0, 0, 0, 0)); gt.gradient = gr
+	eye_glow = Sprite2D.new(); eye_glow.texture = gt; eye_glow.modulate.a = 0.0
+	var mat2 := CanvasItemMaterial.new(); mat2.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD; eye_glow.material = mat2
+	ll.add_child(eye_glow)
 	# игрок
 	player = ActorScript.new(); player.setup("dexter", "player"); player.collision_layer = 4
 	var sp: Array = md.spawns.get(spawn_name, md.spawns.values()[0])
@@ -208,11 +215,19 @@ func _update_light() -> void:
 		cmod.color = c
 		light_sprite.modulate = Color(1, 1, 1, clampf(nf * 1.2, 0, 1))
 	else:
-		var dark := 0.72 if map_id in ["abandoned", "rayhouse"] else 0.85
-		cmod.color = Color(1, 1, 1).lerp(Color(dark, dark, dark * 1.08), nf)
+		var darks := {"abandoned": 0.34, "rayhouse": 0.36, "carwash": 0.5, "apt": 0.55, "lab": 0.82, "bar": 0.8}
+		var dark: float = darks.get(map_id, 0.7)
+		if map_id == "rayhouse" and Game.ray_state().mode == "sofa": dark = 0.55   # телевизор горит
+		if map_id == "abandoned" and Game.room_ready(): dark = 0.5                 # рабочая лампа
+		dark = pow(dark, 1.8)   # модуляция идёт в линейном пространстве — компенсируем, чтобы темнота была видна
+		cmod.color = Color(1, 1, 1).lerp(Color(dark, dark * 1.03, minf(1.0, dark * 1.3)), nf)
 		light_sprite.modulate = Color(1, 1, 1, 0.35 + 0.65 * nf)
 		if map_id == "abandoned" and Game.room_ready():
 			light_sprite.modulate.a = 1.0
+	# глаза привыкают к темноте: мягкий ореол вокруг Декстера, когда темно
+	if eye_glow:
+		var lum := (cmod.color.r + cmod.color.g + cmod.color.b) / 3.0
+		eye_glow.modulate.a = clampf((0.75 - lum) * 1.4, 0.0, 0.55)
 
 # ------------------------------------------------------------------ комната (плёнка)
 func _draw_room_state() -> void:
@@ -599,6 +614,7 @@ func _npc_move(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_cam_update()
+	if eye_glow and player: eye_glow.position = player.position + Vector2(0, -6)
 	if not active:
 		return
 	var threat := _threat_near()
