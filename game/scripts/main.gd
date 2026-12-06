@@ -160,7 +160,10 @@ func _music_for_map() -> void:
 			var near_sea: bool = world != null and world.player != null and world.player.position.y > 680
 			AudioMan.play_ambience("amb_waves" if near_sea else ("amb_night" if Game.is_night() else "amb_day"))
 		"bar": AudioMan.play_ambience("amb_bar")
-		"abandoned": AudioMan.play_ambience("amb_night")
+		"abandoned": AudioMan.play_ambience("amb_abandoned")
+		"lab": AudioMan.play_ambience("amb_lab")
+		"carwash": AudioMan.play_ambience("amb_carwash" if Game.ray_state().mode == "work" else "amb_room")
+		"apt", "rayhouse": AudioMan.play_ambience("amb_house")
 		_: AudioMan.play_ambience("amb_room")
 
 func _unhandled_input(event: InputEvent) -> void:

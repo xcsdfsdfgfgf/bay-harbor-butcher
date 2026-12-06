@@ -170,7 +170,8 @@ func play_ambience(n: String) -> void:
 	amb.stream = st
 	amb.volume_db = -40.0
 	amb.play()
-	create_tween().tween_property(amb, "volume_db", -13.0 if n != "amb_room" else -18.0, 1.5)
+	var target: float = {"amb_room": -18.0, "amb_house": -9.0, "amb_lab": -8.0, "amb_carwash": -15.0, "amb_abandoned": -12.0}.get(n, -13.0)
+	create_tween().tween_property(amb, "volume_db", target, 1.5)
 
 func voice_key(who: String, text: String) -> String:
 	return (who + "|" + text).md5_text()

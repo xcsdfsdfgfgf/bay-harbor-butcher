@@ -257,8 +257,59 @@ def sfx_extra():
     tt = t(0.22); out["paper"] = bn(len(tt), 1200, 7000) * np.sin(np.pi * tt / 0.22) ** 2 * 0.45
     return out
 
+def amb_extra():
+    """v1.36: фоны для локаций, у которых их не было."""
+    r = np.random.default_rng(36)
+    L = 24.0; n = int(L * SR); tt = t(L)
+    def bn(m, lo, hi):
+        x = r.uniform(-1, 1, m); return lp_fast(x, hi) - lp_fast(x, lo)
+    out = {}
+    # лаборатория: гул ламп 120 Гц, вентиляторы компьютеров, клавиатура, далёкий телефон, писк приборов
+    lab = np.sin(2 * np.pi * 120 * tt) * 0.012 + np.sin(2 * np.pi * 240 * tt) * 0.006 + bn(n, 200, 900) * 0.05
+    for i in range(10):
+        st = r.uniform(0, L - 3); kt = t(r.uniform(0.6, 1.6)); typing = np.zeros(len(kt))
+        for j in range(int(len(kt) / SR * 9)):
+            k = int(r.uniform(0, len(kt) - 300)); typing[k:k + 200] += r.uniform(-1, 1, 200) * np.exp(-np.arange(200) / 30) * 0.08
+        place(lab, lp_fast(typing, 4000), st)
+    for i in range(4):
+        bt = t(0.12); place(lab, np.sin(2 * np.pi * 1760 * bt) * np.exp(-bt * 10) * 0.025, r.uniform(0, L - 1))
+    ring = np.zeros(int(SR * 2.2))
+    for i in range(2):
+        rt = t(0.4); place(ring, (sq(1300, rt, 0.5) * 0.5 + sq(1600, rt, 0.5) * 0.5) * (0.5 + 0.5 * sq(25, rt)) * 0.012, i * 0.9)
+    place(lab, lp_fast(ring, 1500), 11.0)
+    out["amb_lab"] = loopify(lab)
+    # мойка: шипение воды под давлением волнами, компрессор, капли, далёкое радио с латиной
+    wash = bn(n, 800, 6000) * (0.15 + 0.12 * (np.sin(2 * np.pi * 0.08 * tt) > 0)) + lp_fast(saw(48, tt), 300) * 0.05
+    for i in range(40):
+        dt = t(0.05); place(wash, np.sin(2 * np.pi * r.uniform(900, 1800) * dt) * np.exp(-dt * 90) * 0.05, r.uniform(0, L - 0.1))
+    radio = np.zeros(n); beat = 60 / 110
+    for i in range(int(L / beat)):
+        place(radio, pluck(note([57, 60, 64, 62][i % 4]), beat * 0.9, 0.99) * 0.05, i * beat)
+    wash += lp_fast(radio, 1800) - lp_fast(radio, 300)
+    out["amb_carwash"] = loopify(wash)
+    # дом: холодильник, часы, кондиционер
+    house = np.sin(2 * np.pi * 55 * tt) * 0.02 * (0.7 + 0.3 * np.sin(2 * np.pi * 0.05 * tt)) + bn(n, 150, 700) * 0.03
+    for i in range(int(L)):
+        ct = t(0.03); place(house, r.uniform(-1, 1, len(ct)) * np.exp(-ct * 200) * 0.06 + np.sin(2 * np.pi * 3000 * ct) * np.exp(-ct * 300) * 0.03, i + 0.5)
+    out["amb_house"] = loopify(house)
+    # заброшка: ветер в щелях, скрипы, капли, крысы
+    wind = bn(n, 200, 1400) * (0.12 + 0.1 * np.sin(2 * np.pi * 0.11 * tt) ** 2)
+    whistle = np.sin(2 * np.pi * (620 + 40 * np.sin(2 * np.pi * 0.3 * tt)) * tt) * 0.008 * (np.sin(2 * np.pi * 0.07 * tt) > 0.3)
+    ab = wind + whistle
+    for i in range(6):
+        ct = t(0.5); place(ab, np.sin(2 * np.pi * (180 + 80 * ct) * ct) * (0.5 + 0.5 * sq(30, ct)) * np.sin(np.pi * ct / 0.5) * 0.03, r.uniform(0, L - 1))
+    for i in range(22):
+        dt = t(0.06); place(ab, np.sin(2 * np.pi * r.uniform(700, 1100) * dt) * np.exp(-dt * 70) * 0.04, r.uniform(0, L - 0.1))
+    for i in range(3):
+        st_ = r.uniform(0, L - 1)
+        for j in range(3):
+            qt = t(0.07); place(ab, np.sin(2 * np.pi * (3800 + 600 * np.sin(qt * 90)) * qt) * np.exp(-qt * 30) * 0.015, st_ + j * 0.12)
+    out["amb_abandoned"] = loopify(ab)
+    return out
+
 def main_extra():
     for k, v in sfx_extra().items(): write("sfx_" + k, np.asarray(v, dtype=float), ogg=False)
+    for k, v in amb_extra().items(): write(k, v)
 
 if __name__ == "__main__":
     main()
