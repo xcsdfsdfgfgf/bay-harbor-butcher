@@ -442,6 +442,28 @@ func run() -> void:
 	check(Game.epilogue().size() >= 4, "эпилог: строки по флагам")
 	Game.new_game(1)
 	check(Game.final_ending() == "clean", "концовка: чистая по умолчанию")
+	# --- пассажир выбирает прохожего
+	Game.new_game(1)
+	await goto("city", "apt", 2, 13 * 60)
+	var wp = main.world
+	Game.urge = 85.0
+	wp.tempt_cd = 0.0
+	var anyciv := ""
+	for k in wp.npcs:
+		if k.begins_with("civ"): wp.npcs[k].position = wp.player.position + Vector2(60, 0); anyciv = k; break
+	wp._passenger_tick(0.1)
+	check(wp.tempt_key != "", "пассажир: выбрал жертву")
+	if wp.tempt_key != "":
+		var vic = wp.npcs[wp.tempt_key]
+		var u0: float = Game.urge
+		for i in 20:
+			vic.position = wp.player.position + Vector2(10, 0)
+			wp._passenger_tick(0.1)
+		check(Game.urge < u0 and wp.tempt_key == "", "пассажир: подошёл — урж ниже, маска хуже")
+	Game.urge = 50.0
+	await goto("apt", "bed", 2, 20 * 60)
+	main.world._interact("slides")
+	check(Game.urge <= 40.5 and Game.has("slides_d2"), "стёкла успокаивают пассажира")
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

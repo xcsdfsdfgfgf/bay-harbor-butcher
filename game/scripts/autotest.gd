@@ -263,6 +263,11 @@ func run() -> void:
 	# новые окна
 	await goto("city", "metro", 12 * 60, 2)
 	await wait(1.5)
+	Game.urge = 85.0
+	main.world.tempt_cd = 0.0
+	await wait(1.2)
+	await shot("passenger_tempt")
+	Game.urge = 30.0
 	await shot("city_traffic_day")
 	main.show_note(Data.NEWS[2], "newspaper")
 	await wait(0.4)

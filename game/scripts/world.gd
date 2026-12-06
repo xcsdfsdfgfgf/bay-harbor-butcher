@@ -31,6 +31,10 @@ var eaves_t := 0.0
 var cur_target := {}
 var noise := 0.0
 var doakes_pen_t := 0.0
+var tempt_cd := 30.0          # пассажир: пауза до следующего «выбора жертвы»
+var tempt_t := 0.0
+var tempt_key := ""
+var tempt_close := 0.0
 var doakes_lose := 0.0       # 0..1 — насколько Доакс потерял тебя из виду
 var doakes_said_lose := false
 
@@ -369,6 +373,45 @@ func _spawn_patrol() -> void:
 	patrol.z_index = 5
 	add_child(patrol)
 
+func _passenger_tick(delta: float) -> void:
+	## при высоком пассажире он сам «выбирает» прохожего. Подойдёшь и уставишься — легче ему, хуже маске.
+	if tempt_key != "":
+		if not npcs.has(tempt_key):
+			tempt_key = ""; return
+		var a = npcs[tempt_key]
+		tempt_t -= delta
+		var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
+		a.modulate = Color(1.0, 0.55 + 0.45 * (1.0 - k), 0.55 + 0.45 * (1.0 - k))
+		if a.position.distance_to(player.position) < 26:
+			tempt_close += delta
+			if tempt_close >= 1.5:
+				a.modulate = Color.WHITE
+				Game.add_urge(-12); Game.add_mask(-6, "")
+				Game.add_suspicion(5, "Ты пялился на прохожего")
+				a.say(["Чё уставился?", "Мужик, ты в порядке?", "Эй! Отвали!"][randi() % 3])
+				Game.mono("tempt_gave", true)
+				tempt_key = ""; tempt_cd = randf_range(50, 80)
+				return
+		if tempt_t <= 0:
+			a.modulate = Color.WHITE
+			Game.add_mask(2, "")
+			Game.mono("tempt_held", true)
+			tempt_key = ""; tempt_cd = randf_range(50, 80)
+		return
+	if Game.urge < 70 or map_id not in ["city", "bar"]: return
+	tempt_cd -= delta
+	if tempt_cd > 0: return
+	var cands: Array = []
+	for k in npcs:
+		if (k.begins_with("civ") or k.begins_with("guest")) and npcs[k].position.distance_to(player.position) < 140:
+			cands.append(k)
+	if cands.is_empty():
+		tempt_cd = 5.0; return
+	tempt_key = cands[randi() % cands.size()]
+	tempt_t = 9.0; tempt_close = 0.0
+	Game.mono("tempt_start", true)
+	AudioMan.sfx("heartbeat", -6)
+
 func crowd_around(p: Vector2, r := 28.0) -> int:
 	var n := 0
 	for k in npcs:
@@ -494,6 +537,7 @@ func _process(delta: float) -> void:
 			for z in md.zones:
 				if z.id == "park" and _in_rect(player.position, z.rect): Game.mono("park_first")
 			if player.position.x > 1250 and player.position.y > 690: Game.mono("marina_first")
+	_passenger_tick(delta)
 	_ray_logic(delta)
 	_bar_logic(delta)
 	_squatter_logic()
@@ -748,7 +792,13 @@ func _interact(id: String) -> void:
 					if Game.has("has_kit"): Game.mono("kit_have", true)
 					else:
 						Game.set_flag("has_kit"); Game.mono("kit_take", true); AudioMan.sfx("plastic")
-				"slides": Game.mono("slides", true)
+				"slides":
+					if Game.has("slides_d%d" % Game.day):
+						Game.mono("slides", true)
+					else:
+						Game.set_flag("slides_d%d" % Game.day)
+						Game.add_urge(-10); Game.advance(15)
+						Game.mono("slides_calm", true)
 				"fridge": Game.mono("fridge", true)
 				"tv": Game.mono("tv", true)
 		"lab":
