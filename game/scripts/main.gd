@@ -302,7 +302,7 @@ func lab_task(kind: String) -> void:
 		Game.toast("Работа на сегодня сделана."); return
 	if task != kind:
 		Game.toast("Сегодня другая задача: " + ("световой стол." if task == "spatter" else "анализатор.")); return
-	var params := {"drops": [0, 3, 4, 0, 5, 0][Game.day]} if kind == "spatter" else {"mode": "work"}
+	var params := {"drops": [0, 3, 4, 0, 6, 0][Game.day], "sources": [1, 1, 1, 1, 2, 1][Game.day]} if kind == "spatter" else {"mode": "work"}
 	open_mg("spatter" if kind == "spatter" else "bloodtype", params, func(res: Dictionary):
 		_complete_work(res.get("score", 0.5) if kind == "spatter" else (1.0 if res.ok else 0.3))
 		)

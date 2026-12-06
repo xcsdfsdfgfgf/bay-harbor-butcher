@@ -142,6 +142,20 @@ func run() -> void:
 	main.do_sleep()
 	await wait(2.5)
 	check(Game.ending_fired, "концовка после сна")
+	# --- брызги: два удара + поза
+	var sp = load("res://scripts/mg_spatter.gd").new()
+	sp.params = {"drops": 6, "sources": 2}
+	main.overlay.add_child(sp)
+	await wait(0.1)
+	check(sp.origins.size() == 2 and sp.drops.size() == 6, "брызги: 2 источника, 6 капель")
+	for d in sp.drops: sp.strings.append((sp.origins[d.src] - d.pos).angle())
+	sp.guesses = [sp.origins[1], sp.origins[0]]
+	sp._posture(sp.posture)
+	check(sp.score > 0.95, "брызги: точный ответ = %.2f" % sp.score)
+	var wrong := "lie" if sp.posture != "lie" else "stand"
+	sp._posture(wrong)
+	check(sp.score < 0.6, "брызги: не та поза режет оценку")
+	sp.queue_free()
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

@@ -100,7 +100,11 @@ func run() -> void:
 	for d in sp.drops:
 		await click(d.pos + (sp.origin - d.pos).normalized() * 40 + Vector2(randf_range(-4, 4), 0))
 	await shot("mg_spatter_strings")
-	await click(sp.origin + Vector2(5, 3))
+	for o in sp.origins:
+		await click(o + Vector2(5, 3))
+	await shot("mg_spatter_posture")
+	sp._posture(sp.posture)
+	await wait(0.2)
 	await shot("mg_spatter_result")
 	await click(Vector2(240, 130))
 	await wait(3.0)
