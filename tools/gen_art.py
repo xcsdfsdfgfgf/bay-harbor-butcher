@@ -843,6 +843,29 @@ class Interior:
         elif kind == "stains":
             for i in range(kw.get("n", 8)): cv.ellipse(x + R.randrange(0, kw.get("w", 60)), y + R.randrange(0, kw.get("h", 30)), R.randrange(4, 12), R.randrange(2, 6), R.choice([(78, 58, 44, 255), (70, 62, 40, 255), (84, 52, 44, 255)]))
             size = (0, 0); solid = False
+        elif kind == "bartable":
+            cv.ellipse(x, y, 16, 12, P["dbrown"]); cv.ellipse(x + 2, y + 1, 12, 8, P["brown"]); cv.px(x + 7, y + 4, P["cream"]); cv.px(x + 9, y + 5, P["tan"])
+            cv.ellipse(x - 7, y + 3, 7, 6, P["wine"]); cv.ellipse(x + 16, y + 3, 7, 6, P["wine"]); size = (16, 10)
+        elif kind == "jukebox":
+            cv.rect(x, y - 14, 18, 22, P["wine"]); cv.ellipse(x, y - 18, 18, 10, P["rust"]); cv.rect(x + 3, y - 10, 12, 6, P["yellow"])
+            for i in range(3): cv.hline(x + 3, y - 2 + i * 2, 12, P["pink"])
+            for r in range(20, 0, -3): self.lights.d.ellipse([x + 9 - r, y - 6 - r * 0.7, x + 9 + r, y - 6 + r * 0.7], fill=(255, 120, 200, int(30 * (1 - r / 20))))
+            size = (18, 8)
+        elif kind == "dartboard":
+            cv.ellipse(x, y, 12, 12, P["black"]); cv.ellipse(x + 2, y + 2, 8, 8, P["cream"]); cv.ellipse(x + 4, y + 4, 4, 4, P["rust"]); size = (0, 0); solid = False
+        elif kind == "microscope":
+            cv.rect(x, y + 6, 8, 2, P["dark"]); cv.vline(x + 5, y, 7, P["grey"]); cv.rect(x + 2, y, 6, 2, P["dark"]); cv.px(x + 3, y + 4, P["stone"]); size = (0, 0); solid = False
+        elif kind == "watercooler":
+            cv.rect(x, y, 10, 12, P["white"]); cv.frame(x, y, 10, 12, P["stone"]); cv.ellipse(x + 1, y - 9, 8, 10, (140, 190, 230, 255)); cv.px(x + 4, y + 4, P["blue"]); size = (10, 12)
+        elif kind == "corkboard":
+            w_ = kw.get("w", 40)
+            cv.rect(x, y, w_, 14, P["brown"]); cv.frame(x, y, w_, 14, P["dbrown"])
+            for i in range(6): cv.rect(x + 2 + R.randrange(0, w_ - 8), y + 2 + R.randrange(0, 8), 5, 4, R.choice([P["cream"], P["white"], P["yellow"]]))
+            size = (0, 0); solid = False
+        elif kind == "toolbench":
+            cv.rect(x, y, 30, 12, P["dbrown"]); cv.frame(x, y, 30, 12, shade(P["dbrown"], 0.6)); cv.rect(x + 2, y - 8, 26, 7, P["grey"])
+            for i in range(5): cv.vline(x + 4 + i * 5, y - 7, 5, R.choice([P["rust"], P["stone"], P["yellow"]]))
+            size = (30, 12)
         elif kind == "ceilingfan_shadow":
             for a in range(4):
                 import math
@@ -896,6 +919,11 @@ def gen_lab():
     it.furn("desk", 390, 70); it.furn("desk", 390, 140)
     it.furn("cabinet", 160, 200); it.furn("cabinet", 176, 200); it.furn("coffee", 420, 210); it.furn("plant", 440, 60)
     it.furn("rug", 200, 120, w=70, h=40, col="navy")
+    # детали v1.38
+    it.furn("microscope", 60, 82); it.furn("microscope", 100, 142); it.furn("microscope", 312, 82)
+    it.furn("corkboard", 90, 32, w=44); it.furn("corkboard", 330, 32, w=36)
+    it.furn("watercooler", 382, 200); it.furn("chair", 396, 92, col="grey"); it.furn("chair", 396, 162, col="grey"); it.furn("chair", 232, 94, col="grey")
+    it.furn("cabinet", 192, 200); it.furn("cabinet", 208, 200); it.furn("boxes", 44, 206)
     it.doorway_bottom(228, 244, 26, "Выйти на улицу", "city", "metro")
     md = it.md
     md.interact("spatter", 166, 58, 42, 30, "Световой стол — брызги крови")
@@ -935,6 +963,11 @@ def gen_rayhouse():
     it.furn("bed", 300, 64, col="wine"); it.furn("wardrobe", 244, 60)
     it.furn("counter", 240, 150, w=60); it.furn("fridge", 320, 152)
     it.furn("car", 392, 80, col="wine"); it.furn("shelf", 362, 210, w=40)
+    # детали v1.38
+    it.furn("armchair", 160, 150, col="dbrown"); it.furn("floorlamp", 40, 120); it.furn("bookshelf", 150, 214, w=40)
+    it.furn("chair", 152, 94); it.furn("chair", 168, 94)
+    it.furn("nightstand", 328, 64); it.furn("stove", 252, 204); it.furn("table", 292, 194, w=26, h=16); it.furn("chair", 298, 214)
+    it.furn("toolbench", 410, 150); it.furn("boxes", 420, 196); it.furn("bottles", 50, 196)
     it.doorway_bottom(100, 230, 24, "Выйти на улицу", "city", "rayhouse")
     it.doorway_bottom(392, 230, 34, "Выйти через гараж", "city", "raygarage", id="exit_garage")
     md = it.md
@@ -953,6 +986,10 @@ def gen_bar():
     for sx in range(48, 236, 22): it.furn("stool", sx, 92)
     it.furn("booth", 380, 70); it.furn("booth", 380, 120); it.furn("booth", 380, 170)
     it.furn("pool", 160, 150); it.furn("plant", 280, 60); it.furn("plant", 40, 190)
+    # детали v1.38
+    it.furn("bartable", 82, 140); it.furn("bartable", 276, 118); it.furn("bartable", 300, 180)
+    it.furn("jukebox", 330, 64); it.furn("dartboard", 352, 36)
+    it.furn("bottles", 60, 212); it.furn("stains", 60, 110, w=300, h=100, n=8)
     # неон
     it.cv.rect(260, 24, 60, 10, P["ink"]); it.cv.frame(260, 24, 60, 10, P["pink"]); it.lights.rect(254, 20, 72, 18, (255, 90, 170, 90))
     for (lx, ly) in [(100, 120), (220, 150), (380, 110)]:
