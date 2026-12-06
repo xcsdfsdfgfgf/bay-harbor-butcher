@@ -334,6 +334,24 @@ func run() -> void:
 	await wait(3.6)
 	check(got_e[0] != null and not got_e[0].ok and got_e[0].alert >= 1.0, "подслушивание: Рэй заметил взгляд")
 	eb.queue_free()
+	# --- допрос: поймать на лжи
+	Game.new_game(1)
+	for cid in ["photo_elena", "ring", "case_file", "trunk_blood", "insurance", "confession", "threat"]: Game.add_clue(cid)
+	var rq = load("res://scripts/mg_ritual.gd").new()
+	rq.params = {"ready": true, "photos": false}
+	main.overlay.add_child(rq)
+	await wait(0.1)
+	var cl := {}
+	for c in Game.clues: cl[c.id] = c
+	rq._present(cl.photo_elena)
+	check(rq.lie == "robbery", "допрос: Рэй врёт про грабителя")
+	var before: float = rq.composure
+	rq._present(cl.ring)
+	check(before - rq.composure >= 45.0 and rq.lie == "", "допрос: пойман на лжи (кольцо)")
+	for k in ["case_file", "trunk_blood", "insurance", "confession"]: rq._present(cl[k])
+	await wait(0.8)
+	check(rq.broke, "допрос: Рэй сломался")
+	rq.queue_free()
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

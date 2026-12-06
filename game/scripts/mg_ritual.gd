@@ -39,6 +39,18 @@ var done_cuts: Array = []
 var clean_t := 0.0
 var clean_need := 3.0
 var shake := 0.0
+# допрос
+var composure := 150.0
+var lie := ""                 # последняя ложь Рэя, которую можно поймать
+var broke := false
+const WEIGHT := {"case_file": 8.0, "photo_elena": 14.0, "insurance": 12.0, "carwash_talk": 6.0, "threat": 14.0, "trunk_blood": 28.0, "ring": 28.0, "confession": 28.0}
+const LIES := {"case_file": "court", "photo_elena": "robbery", "insurance": "everyone", "threat": "quarrel"}
+const CATCH := {
+	"robbery": ["ring", "Грабитель, говоришь? Грабители не хранят кольца в шкафу у вдовца."],
+	"court": ["trunk_blood", "Суд исключил кровь из-за бумажек. Я — не суд. Я проверил её сам."],
+	"everyone": ["confession", "«За тишину» — твои слова. Полмиллиона за тишину. Все так страхуются?"],
+	"quarrel": ["confession", "«Канал всё спрячет». В ссоре кричал — а потом сделал."],
+}
 # ремни
 const STRAPS := [{"name": "левое запястье", "p": Vector2(60, 4)}, {"name": "правое запястье", "p": Vector2(60, 56)}, {"name": "лодыжки", "p": Vector2(14, 32)}, {"name": "грудь", "p": Vector2(132, 30)}]
 var strap_plan: Array = []    # [время в стадии, ...]
@@ -96,7 +108,7 @@ func _clear_btns() -> void:
 	for c in btn_box.get_children(): c.queue_free()
 
 func _talk_ui(t: String) -> void:
-	text_lbl.text = t + "  (Предъяви улики. Доказательств предъявлено: %d/2)" % proofs
+	text_lbl.text = t + "  (Доказательств: %d/2. Лови его на лжи.)" % proofs
 	_clear_btns()
 	for c in Game.clues:
 		if presented.has(c.id): continue
@@ -108,13 +120,32 @@ func _present(c: Dictionary) -> void:
 	if c.proof: proofs += 1
 	var ev: Array = Data.RITUAL.evidence.get(c.id, ["...", "..."])
 	AudioMan.sfx("camera", -6)
-	_talk_ui("Ты: «%s»" % ev[0])
-	var vl := AudioMan.voice("dexter", ev[0])
+	var hit: float = WEIGHT.get(c.id, 8.0)
+	var caught := false
+	if lie != "" and CATCH.has(lie) and CATCH[lie][0] == c.id:
+		hit += 22.0; caught = true
+	composure = maxf(0.0, composure - hit)
+	var mine: String = ev[0] if not caught else CATCH[lie][1]
+	if LIES.has(c.id) and not caught: lie = LIES[c.id]
+	elif caught: lie = ""
+	_talk_ui("Ты: «%s»" % mine)
+	var vl := AudioMan.voice("dexter", ev[0]) if not caught else 0.0
+	shake = 0.4 if caught else 0.0
 	await get_tree().create_timer(vl + 0.2).timeout
-	_say(ev[1])
+	if stage != "talk": return
+	if composure <= 0.0 and not broke:
+		broke = true
+		_say("…Ладно. ЛАДНО! Она хотела уйти и забрать половину! Я… я не хотел резать, оно само…")
+		text_lbl.text = "Рэй сломался. Он сам рассказал всё — от первого удара до канала."
+		_clear_btns()
+		btn_box.add_child(UI.button("Хватит слов", _enough, 7))
+		return
+	_say(ev[1] if not caught else ["…Я… это не то, что ты думаешь.", "Ты не понимаешь! Ты ничего не понимаешь!", "…"][randi() % 3])
+	if composure < 50.0 and not broke:
+		_say("(голос дрожит) " + (ev[1] if not caught else "Хватит… пожалуйста, хватит."))
 
 func _enough() -> void:
-	if proofs >= 2:
+	if proofs >= 2 or (broke and proofs >= 1):
 		proved = true
 		_say("...")
 		text_lbl.text = Data.RITUAL.proved
@@ -245,7 +276,7 @@ func _process(delta: float) -> void:
 				if Engine.get_process_frames() % 20 == 0: AudioMan.sfx("plastic", -8)
 				if clean_t >= clean_need:
 					if not params.get("ready", true): mess += 0.3
-					done.emit({"released": false, "proved": proved, "mess": clampf(mess, 0, 1), "bags": 4, "scratched": scratched})
+					done.emit({"released": false, "proved": proved, "mess": clampf(mess, 0, 1), "bags": 4, "scratched": scratched, "broke": broke})
 					return
 	# капли крови
 	for d in drops:
@@ -374,6 +405,12 @@ func _draw() -> void:
 		var pr := clampf(clean_t / clean_need, 0, 1)
 		draw_rect(Rect2(180, 120, 120, 7), UI.INK)
 		draw_rect(Rect2(180, 120, 120 * pr, 7), UI.CREAM)
+	if stage == "talk":
+		draw_string(UI.font, Vector2(356, 18), "Самообладание Рэя", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, UI.INK)
+		draw_rect(Rect2(356, 22, 110, 5), UI.DARK)
+		draw_rect(Rect2(356, 22, 110 * composure / 150.0, 5), UI.TEAL if composure > 50 else UI.BLOOD)
+		if lie != "":
+			draw_string(UI.font, Vector2(356, 36), "Он соврал — поймай", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, UI.BLOOD)
 	if strap_on >= 0:
 		var sp: Vector2 = BODY_POS + STRAPS[strap_on].p
 		var k := 0.5 + 0.5 * sin(stage_t * 20.0)

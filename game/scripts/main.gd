@@ -413,6 +413,8 @@ func _after_ritual(res: Dictionary) -> void:
 		Game.code_marks = max(0, Game.code_marks - 2)
 		Game.harry(Data.HARRY.code_broken)
 		Game.add_trace("Убийство без доказательств: кодекс нарушен", 2)
+	if res.get("broke", false):
+		Game.harry("Он признался сам. Ты не просто был уверен, Декстер, — ты знал.")
 	Game.urge = 5.0
 	Game.bags = int(res.get("bags", 4))
 	var mess: float = res.get("mess", 0.0)
