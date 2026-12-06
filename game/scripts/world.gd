@@ -384,6 +384,7 @@ func _sync_npcs(first := false) -> void:
 	# удалить лишних
 	for k in npcs.keys():
 		if k == "doakes_tail": continue
+		if k == "deb_marina" and Game.has("deb_accomplice") and Game.day == 5 and Game.minute < 23 * 60: continue
 		if not want.has(k): _rm_npc(k)
 	# создать недостающих
 	for k in want:
@@ -566,6 +567,23 @@ func start_drug() -> void:
 			Game.add_suspicion(10, "Видели, как ты лез в чужой стакан")
 			Game.add_trace("%s в «Тики» видел, как Декстер что-то сыпал в стакан Рэя" % str(res.get("seen_by", "Кто-то")), 2)
 			if str(res.get("seen_by", "")) == "Рэй": Game.set_flag("ray_wary")
+		)
+
+func _deb_marina_check() -> void:
+	## пятница вечером: Деб, принявшая «помощь» утром, сама пришла в марину
+	if map_id != "city" or main.overlays > 0 or Game.day != 5 or not Game.has("deb_helped") or Game.has("deb_marina"): return
+	if Game.minute < 20 * 60 or Game.minute >= 23 * 60 or Game.has("ray_dead"): return
+	if player.position.x < 1250 or player.position.y < 700: return
+	Game.set_flag("deb_marina")
+	AudioMan.sfx("sting", -10)
+	var deb_npc = _mk_npc("deb_marina", "deb", player.position + Vector2(-22, -10))
+	deb_npc.face_toward(player.position)
+	main.open_dialog("deb_marina", func():
+		if Game.has("deb_away") and is_instance_valid(deb_npc):
+			deb_npc.queue_free(); npcs.erase("deb_marina")
+		elif is_instance_valid(deb_npc):
+			deb_npc.position = Vector2(1262, 716)
+			deb_npc.face(2)
 		)
 
 func _doakes_confront_check() -> void:
@@ -831,6 +849,7 @@ func _process(delta: float) -> void:
 	_patrol_stop_check()
 	_encounter_check(delta)
 	_doakes_confront_check()
+	_deb_marina_check()
 	_ray_logic(delta)
 	_bar_logic(delta)
 	_squatter_logic()
@@ -919,6 +938,10 @@ func _captured() -> void:
 	ray.face(0)
 	Game.set_flag("ray_captured")
 	Game.clear_flag("ray_alarm_now")
+	if Game.has("deb_accomplice") and Game.day == 5 and map_id == "city" and player.position.x > 1250:
+		Game.set_flag("deb_heard")
+		Game.add_trace("Деб стояла у ворот марины в ночь, когда пропал Рэй, — и слышала возню на причале", 2)
+		Game.add_mask(-6, "Деб у ворот слышала шум")
 	var w := witnesses()
 	for who in w:
 		Game.add_suspicion(18, "Свидетель: " + who)
@@ -948,6 +971,8 @@ func witnesses() -> Array:
 		var a = npcs[k]
 		if k.begins_with("civ") and a.can_see(player.position, 1.3):
 			out.append("Прохожий")
+		elif k == "deb_marina" and a.can_see(player.position) and a.position.distance_to(player.position) < 120:
+			out.append("Деб")
 		elif k == "doakes_tail" and a.can_see(player.position):
 			out.append("Доакс")
 		elif k in ["bartender", "guest1", "guest2", "guest3", "deb"] and a.position.distance_to(player.position) < 90:

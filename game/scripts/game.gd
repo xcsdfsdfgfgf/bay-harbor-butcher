@@ -6,7 +6,7 @@ signal mono_requested(text: String, who: String)
 signal toast_requested(text: String)
 signal ending_requested(id: String)
 
-const VERSION := "v1.54"
+const VERSION := "v1.55"
 const DAY_NAMES := ["", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"]
 const DAY_SHORT := ["", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"]
 const MIN_PER_SEC := 1.2
@@ -312,6 +312,8 @@ func epilogue() -> Array:
 		if str(t.text).begins_with("Рэй расцарапал"):
 			e.append("Царапины на запястье зажили за неделю. Масука спросил, не завёл ли ты кота."); break
 	if has("squatter_gone"): e.append("Бездомный из заброшки больше там не ночует.")
+	if has("deb_heard"): e.append("Деб иногда смотрит на тебя слишком долго. Про ту пятницу в марине она так и не спросила. Пока.")
+	elif has("deb_away") and has("deb_marina"): e.append("Деб до сих пор вспоминает, как ты увёл её из марины «в самый разгар расследования».")
 	return e
 
 func next_steps() -> Array:

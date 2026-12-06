@@ -784,5 +784,21 @@ func run() -> void:
 	check(mgd.score >= 1.0 and mgd.lag_used, "ссылка на Лагуэрту засчитана")
 	mgd.queue_free()
 	Game.flags = fl2; Game.day = d2; Game.mask = mk2
+	# --- Деб в марине v1.55
+	var fl3: Dictionary = Game.flags.duplicate()
+	var d3 := Game.day
+	await goto("city", "boat", 5, 21 * 60)
+	Game.set_flag("deb_helped"); Game.clear_flag("deb_marina"); Game.clear_flag("ray_dead")
+	main.world.player.position = Vector2(1303, 860)
+	await wait(0.4)
+	var dm = top()
+	check(Game.has("deb_marina") and dm != null and dm.get("nodes") != null, "пятница: Деб пришла в марину")
+	if dm and dm.get("nodes") != null:
+		dm._advance(); await wait(0.1); dm.chars = 9999; await wait(0.15)
+		dm._pick(dm.shown[2]); await wait(0.1)
+		if is_instance_valid(dm): dm._end()
+	await wait(0.3)
+	check(Game.has("deb_accomplice") and main.world.npcs.has("deb_marina"), "Деб осталась у ворот марины")
+	Game.flags = fl3; Game.day = d3
 	print("FLOWTEST DONE fails=", fails)
 	get_tree().quit()
