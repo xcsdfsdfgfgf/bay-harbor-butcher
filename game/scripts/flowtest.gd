@@ -156,6 +156,37 @@ func run() -> void:
 	sp._posture(wrong)
 	check(sp.score < 0.6, "брызги: не та поза режет оценку")
 	sp.queue_free()
+	# --- электрофорез
+	var none_seen := false
+	var match_seen := false
+	for it in 12:
+		var bt = load("res://scripts/mg_bloodtype.gd").new()
+		bt.params = {"mode": "work"}
+		main.overlay.add_child(bt)
+		await wait(0.02)
+		var smp: Array = bt.lanes[0].bands
+		check(smp.size() == 4, "электрофорез: одна полоса выпала") if it == 0 else null
+		if bt.answer >= 0:
+			match_seen = true
+			var full: Array = bt.lanes[bt.answer + 1].bands
+			var sub := true
+			for b in smp:
+				if not full.has(b): sub = false
+			if not sub: check(false, "электрофорез: образец ⊂ ответа")
+			var others_full := 0
+			for i in range(1, 4):
+				if i - 1 == bt.answer: continue
+				var all_in := true
+				for b in smp:
+					if not bt.lanes[i].bands.has(b): all_in = false
+				if all_in: others_full += 1
+			if others_full > 0: print("note: родственник тоже подходит (редко)")
+			bt._pick(bt.answer + 1); if not bt.ok: check(false, "электрофорез: верный выбор")
+		else:
+			none_seen = true
+			bt._pick(bt.lanes.size() - 1); if not bt.ok: check(false, "электрофорез: «нет совпадения»")
+		bt.queue_free()
+	check(match_seen, "электрофорез: бывают совпадения")
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)
