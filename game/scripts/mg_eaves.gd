@@ -101,7 +101,7 @@ func _process(delta: float) -> void:
 	if glance > 0:
 		glance -= delta
 		if not looking_away:
-			alert += delta * 0.9
+			alert += delta * (1.35 if params.get("wary", false) else 0.9)
 			if alert >= 1.0:
 				_finish(false, "Рэй встречается с тобой глазами. «Чё уставился?» — и замолкает. Сегодня уже ничего не скажет."); return
 		if glance <= 0:

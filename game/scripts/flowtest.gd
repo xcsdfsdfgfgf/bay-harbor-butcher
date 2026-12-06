@@ -464,6 +464,25 @@ func run() -> void:
 	await goto("apt", "bed", 2, 20 * 60)
 	main.world._interact("slides")
 	check(Game.urge <= 40.5 and Game.has("slides_d2"), "стёкла успокаивают пассажира")
+	# --- мойка: прощупать Рэя
+	var got_p := [null]
+	var pr = load("res://scripts/mg_probe.gd").new()
+	main.overlay.add_child(pr); await wait(0.05)
+	pr.done.connect(func(r): got_p[0] = r, CONNECT_ONE_SHOT)
+	pr.ask("dolphins"); pr.ask("boat"); pr.ask("bar"); pr.ask("hours")
+	check(pr.nerves < 50 and pr.learned.size() == 3, "мойка: аккуратно — 3 расписания")
+	pr._end(); pr._emit()
+	check(got_p[0] != null and not got_p[0].spooked and got_p[0].clues.has("carwash_talk"), "мойка: не спугнул")
+	pr.queue_free()
+	got_p[0] = null
+	var pr2 = load("res://scripts/mg_probe.gd").new()
+	main.overlay.add_child(pr2); await wait(0.05)
+	pr2.done.connect(func(r): got_p[0] = r, CONNECT_ONE_SHOT)
+	pr2.ask("wife"); pr2.ask("court")
+	check(pr2.finished and pr2.nerves >= 78, "мойка: жена+суд — спугнул")
+	pr2._emit()
+	check(got_p[0] != null and got_p[0].spooked and got_p[0].hint, "мойка: спугнул, но узнал про страховку")
+	pr2.queue_free()
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

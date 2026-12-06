@@ -678,7 +678,7 @@ func _bar_logic(delta: float) -> void:
 		if eaves_t >= 1.5:
 			main.hud.set_hold(-1)
 			eaves_t = 0
-			main.open_mg("eaves", {}, func(res: Dictionary):
+			main.open_mg("eaves", {"wary": Game.has("ray_wary")}, func(res: Dictionary):
 				Game.advance(25)
 				if res.get("ok", false):
 					main.open_dialog("confession", Callable())
@@ -758,7 +758,19 @@ func _talk(id: String) -> void:
 			if Game.has("ray_talked"):
 				ray.say(["Машину мыть будешь или нет?", "Чего опять?", "Занят я."][randi() % 3]); return
 			Game.set_flag("ray_talked")
-			main.open_dialog("ray_carwash", Callable())
+			main.open_mg("probe", {}, func(res: Dictionary):
+				Game.advance(30)
+				for l in res.get("learn", []): Game.learn_schedule(l)
+				for c in res.get("clues", []): Game.add_clue(c)
+				if res.get("hint", false) and not Game.has_clue("insurance"):
+					Game.mono("probe_insurance", true)
+				if res.get("spooked", false):
+					Game.set_flag("ray_wary")
+					Game.add_suspicion(6, "Рэй насторожился")
+					Game.add_trace("Рэй выгнал «копа из лаборатории» с мойки и запомнил его", 2)
+				elif float(res.get("nerves", 0.0)) >= 50.0:
+					Game.add_trace("Рэй видел Декстера на мойке", 1)
+				)
 		"deb": main.open_mg("debnight", {"ray": ray != null and is_instance_valid(ray) and not Game.has_clue("confession")}, func(res: Dictionary):
 			_rm_npc("deb")
 			Game.set_flag("deb_done")
