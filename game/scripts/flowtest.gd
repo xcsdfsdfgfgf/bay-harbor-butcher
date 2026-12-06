@@ -545,6 +545,33 @@ func run() -> void:
 	check(Game.ray_state().path == "ray_bar_home" and Game.ray_drugged(), "подсыпать: Рэй уходит раньше, одурманен")
 	Game.minute = 23 * 60
 	check(Game.ray_state().mode == "sleep", "подсыпать: дома спит")
+	# --- приманка-звонок
+	Game.new_game(1)
+	await goto("city", "apt", 3, 21 * 60)
+	check(Game.ray_state().mode == "sofa", "звонок: Рэй дома на диване")
+	main.world._interact("payphone")
+	await wait(0.2)
+	var dl = top()
+	if dl and dl.get("nodes") != null:
+		var lure_ch = null
+		for ch in dl.nodes[dl.idx].choices:
+			if ch.get("next", "") == "lure": lure_ch = ch
+		check(lure_ch != null, "звонок: можно позвонить Рэю")
+		if lure_ch:
+			dl._pick(lure_ch)
+			for step_ in ["lu_a", "lu_b", "lu_ok"]:
+				for k in 10:
+					if dl.waiting_choice: break
+					if dl.typing: dl.chars = 9999; dl._process(0.0)
+					else: dl._advance()
+					await wait(0.02)
+				for ch in dl.nodes[dl.idx].choices:
+					if ch.get("next", "") == step_: dl._pick(ch); break
+				await wait(0.05)
+		await finish_dialogs()
+	check(Game.has("ray_lured"), "звонок: Рэй поверил")
+	Game.minute += 25
+	check(Game.ray_state().mode == "boat", "звонок: Рэй в марине")
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

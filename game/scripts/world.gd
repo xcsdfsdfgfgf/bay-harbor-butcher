@@ -907,9 +907,23 @@ func _interact(id: String) -> void:
 					main.show_note(t, "newspaper")
 				"payphone":
 					if Game.has("called_d%d" % Game.day): Game.toast("Хватит звонков на сегодня."); return
+					var st: Dictionary = Game.ray_state()
+					var lure_ok: bool = st.mode == "sofa" and Game.minute >= 20 * 60 and not Game.has("lure_tried_d%d" % Game.day) and not Game.has("ray_alert")
+					if lure_ok: Game.set_flag("can_lure")
+					else: Game.clear_flag("can_lure")
 					main.open_dialog("payphone", func():
+						Game.clear_flag("can_lure")
 						if Game.has("called_today"):
 							Game.set_flag("called_d%d" % Game.day); Game.clear_flag("called_today")
+						if Game.has("lure_ok"):
+							Game.clear_flag("lure_ok")
+							Game.set_flag("lure_tried_d%d" % Game.day)
+							Game.set_flag("ray_lured", Game.day * 1440 + Game.minute)
+							Game.mono("lured", true)
+							Game.toast("Рэй едет к марине. Будет там минут через 20 — и пробудет около получаса.")
+						if Game.has("lure_fail"):
+							Game.clear_flag("lure_fail")
+							Game.set_flag("lure_tried_d%d" % Game.day)
 						)
 				"hotdog":
 					if Game.minute < 10 * 60 or Game.minute > 21 * 60: Game.toast("Тележка закрыта."); return
