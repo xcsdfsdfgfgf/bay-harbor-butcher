@@ -794,6 +794,61 @@ class Interior:
             cv.rect(x, y, 22, 12, P["stone"]); cv.rect(x + 3, y - 10, 10, 12, P["dark"]); cv.rect(x + 5, y - 8, 6, 3, P["rust"]); size = (22, 12)
         elif kind == "rug":
             cv.rect(x, y, kw["w"], kw["h"], P[kw.get("col", "rust")]); cv.frame(x + 2, y + 2, kw["w"] - 4, kw["h"] - 4, P["tan"]); size = (0, 0); solid = False
+        elif kind == "armchair":
+            c = P[kw.get("col", "wine")]
+            cv.rect(x, y, 18, 16, shade(c, 0.7)); cv.rect(x + 2, y + 5, 14, 10, c); cv.rect(x, y + 4, 3, 12, shade(c, 0.85)); cv.rect(x + 15, y + 4, 3, 12, shade(c, 0.85))
+            cv.hline(x + 3, y + 6, 12, shade(c, 1.15)); size = (18, 16)
+        elif kind == "floorlamp":
+            cv.rect(x + 3, y + 8, 4, 2, P["dark"]); cv.vline(x + 5, y - 10, 18, P["grey"])
+            self.over.rect(x, y - 16, 10, 7, P["cream"]); self.over.hline(x, y - 10, 10, shade(P["cream"], 0.8))
+            for r in range(26, 0, -3): self.lights.d.ellipse([x + 5 - r, y - 6 - r * 0.7, x + 5 + r, y - 6 + r * 0.7], fill=(255, 220, 160, int(26 * (1 - r / 26))))
+            size = (10, 4)
+        elif kind == "bookshelf":
+            w_ = kw.get("w", 34)
+            cv.rect(x, y - 18, w_, 26, P["dbrown"]); cv.frame(x, y - 18, w_, 26, shade(P["dbrown"], 0.6))
+            for row in range(3):
+                yy = y - 16 + row * 8; cv.hline(x + 1, yy + 7, w_ - 2, shade(P["dbrown"], 0.6)); bx = x + 2
+                while bx < x + w_ - 3:
+                    bw = R.randrange(2, 4); cv.rect(bx, yy + R.randrange(0, 2), bw, 6, R.choice([P["rust"], P["navy"], P["olive"], P["cream"], P["wine"], P["tan"]])); bx += bw + R.randrange(0, 2)
+            size = (w_, 8)
+        elif kind == "nightstand":
+            cv.rect(x, y, 12, 10, P["brown"]); cv.frame(x, y, 12, 10, shade(P["brown"], 0.6)); cv.hline(x + 2, y + 5, 8, shade(P["brown"], 0.6))
+            cv.rect(x + 3, y - 4, 5, 4, P["cream"]); cv.px(x + 5, y - 5, P["yellow"])
+            for r in range(14, 0, -2): self.lights.d.ellipse([x + 5 - r, y - 2 - r * 0.7, x + 5 + r, y - 2 + r * 0.7], fill=(255, 210, 150, int(22 * (1 - r / 14))))
+            size = (12, 10)
+        elif kind == "stove":
+            cv.rect(x, y, 18, 14, P["white"]); cv.frame(x, y, 18, 14, P["stone"])
+            for (ox, oy) in [(3, 2), (11, 2), (3, 7), (11, 7)]: cv.ellipse(x + ox, y + oy, 5, 4, P["dark"])
+            size = (18, 14)
+        elif kind == "sink":
+            cv.rect(x, y, 14, 9, P["stone"]); cv.rect(x + 2, y + 2, 10, 5, P["grey"]); cv.px(x + 7, y + 1, P["white"]); size = (0, 0); solid = False
+        elif kind == "chair":
+            c = P[kw.get("col", "brown")]
+            cv.rect(x, y, 9, 9, c); cv.rect(x, y - 4, 9, 4, shade(c, 0.75)); size = (9, 9)
+        elif kind == "boxes":
+            for (ox, oy, bw, bh) in [(0, 6, 12, 10), (10, 8, 10, 8), (3, 0, 10, 8)]:
+                cv.rect(x + ox, y + oy, bw, bh, P["tan"]); cv.frame(x + ox, y + oy, bw, bh, P["brown"]); cv.hline(x + ox + 1, y + oy + bh // 2, bw - 2, P["brown"])
+            size = (22, 16)
+        elif kind == "barrel":
+            cv.ellipse(x, y, 14, 14, P["rust"]); cv.ellipse(x + 2, y + 2, 10, 10, shade(P["rust"], 0.7)); cv.ellipse(x + 4, y + 4, 6, 6, P["ink"]); size = (14, 14)
+        elif kind == "brokenchair":
+            cv.rect(x, y + 3, 9, 3, P["brown"]); cv.rect(x + 1, y + 7, 2, 4, P["dbrown"]); cv.rect(x + 10, y, 2, 9, P["dbrown"]); cv.rect(x + 3, y - 2, 7, 2, P["brown"]); size = (0, 0); solid = False
+        elif kind == "bottles":
+            for i in range(6): cv.rect(x + R.randrange(0, 20), y + R.randrange(0, 10), 2, 4, R.choice([P["dgreen"], P["brown"], P["cream"]]))
+            size = (0, 0); solid = False
+        elif kind == "graffiti":
+            for i in range(kw.get("n", 14)):
+                cv.rect(x + R.randrange(0, kw.get("w", 50)), y + R.randrange(0, 12), R.randrange(2, 7), 2, R.choice([P["pink"], P["teal"], P["yellow"], P["rust"]]))
+            size = (0, 0); solid = False
+        elif kind == "stains":
+            for i in range(kw.get("n", 8)): cv.ellipse(x + R.randrange(0, kw.get("w", 60)), y + R.randrange(0, kw.get("h", 30)), R.randrange(4, 12), R.randrange(2, 6), R.choice([(78, 58, 44, 255), (70, 62, 40, 255), (84, 52, 44, 255)]))
+            size = (0, 0); solid = False
+        elif kind == "ceilingfan_shadow":
+            for a in range(4):
+                import math
+                ang = a * math.pi / 2 + 0.4
+                self.over.poly([(x, y), (x + int(22 * math.cos(ang) - 3 * math.sin(ang)), y + int(22 * math.sin(ang) + 3 * math.cos(ang))), (x + int(22 * math.cos(ang) + 3 * math.sin(ang)), y + int(22 * math.sin(ang) - 3 * math.cos(ang)))], (0, 0, 0, 28))
+            size = (0, 0); solid = False
         else:
             raise ValueError(kind)
         if solid and size[0] and size[1]:
@@ -814,6 +869,13 @@ def gen_apt():
     it.furn("window", 130, 30, w=24); it.furn("window", 300, 30, w=24)
     it.furn("bed", 330, 70, col="navy"); it.furn("wardrobe", 252, 60); it.furn("kit", 252, 188)
     it.furn("table", 300, 190, w=40, h=16, col="dbrown"); it.furn("slidebox", 312, 191)
+    # детали v1.33
+    it.furn("stove", 30, 66); it.furn("sink", 60, 52)
+    it.furn("chair", 156, 92); it.furn("chair", 172, 92)
+    it.furn("armchair", 150, 150, col="wine"); it.furn("floorlamp", 196, 146)
+    it.furn("bookshelf", 176, 200, w=40); it.furn("boxes", 30, 196)
+    it.furn("nightstand", 362, 72); it.furn("rug", 300, 120, w=60, h=36, col="navy")
+    it.furn("chair", 344, 176, col="dbrown")
     it.doorway_bottom(120, 224, 24, "Выйти на улицу", "city", "apt")
     md = it.md
     md.interact("bed", 326, 68, 34, 46, "Кровать — спать до утра")
@@ -912,6 +974,11 @@ def gen_abandoned():
     it.room(24, 54, 372, 170, floor="dirty", wall="dbrown")
     for wx in (60, 160, 260, 340): it.furn("window", wx, 34, w=22, boarded=True)
     it.furn("mattress", 40, 70); it.furn("debris", 300, 190); it.furn("debris", 60, 190); it.furn("debris", 340, 80)
+    # детали v1.33
+    it.furn("stains", 40, 90, w=330, h=120, n=18)
+    it.furn("graffiti", 100, 32, w=40, n=16); it.furn("graffiti", 290, 32, w=44, n=14)
+    it.furn("barrel", 370, 62); it.furn("brokenchair", 110, 100); it.furn("bottles", 250, 196)
+    it.furn("boxes", 360, 196); it.furn("bottles", 70, 110)
     for _ in range(18):
         x, y = R.randrange(30, 390), R.randrange(60, 220); it.cv.rect(x, y, R.randrange(3, 10), 1, P["ink"])
     # стена с пятнами
