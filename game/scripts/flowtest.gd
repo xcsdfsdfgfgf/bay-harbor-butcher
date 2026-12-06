@@ -580,6 +580,13 @@ func run() -> void:
 	check(main.world.step_sound() == "step_wood", "шаги: квартира — дерево")
 	await goto("city", "apt", 1, 9 * 60)
 	check(main.world.step_sound() == "step", "шаги: улица — асфальт")
+	# --- настройки звука
+	var v0: float = AudioMan.vols.Music
+	AudioMan.set_vol("Music", 0.3)
+	check(absf(AudioMan.vols.Music - 0.3) < 0.01 and AudioServer.get_bus_index("Music") >= 0, "настройки: громкость музыки")
+	AudioMan.load_settings()
+	check(absf(AudioMan.vols.Music - 0.3) < 0.01, "настройки: сохраняются")
+	AudioMan.set_vol("Music", v0)
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)

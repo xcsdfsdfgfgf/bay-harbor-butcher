@@ -210,8 +210,35 @@ static func notebook(on_continue: Callable, on_menu: Callable) -> Control:
 	var ink := Color("2a3a8a"); var hov := Color(0.16, 0.23, 0.54, 0.15)
 	v.add_child(_btn_flat("→ Продолжить", on_continue, ink, hov, 9, UI.font_mono))
 	v.add_child(_btn_flat("→ Выйти в меню (сохранение — только когда спишь)", on_menu, ink, hov, 8, UI.font_mono))
-	var help := "\nWASD — ходить      Shift — красться\nE — действие       T — ждать (×12)\nTab — доска        M — карта\nF11 — полный экран\n\n" + Game.day_str()
-	var hl := _lbl(help, 7, Color("3e3d4c"), UI.font_mono); hl.position = Vector2(34, 90); page.add_child(hl)
+	# настройки
+	var sv := VBoxContainer.new(); sv.position = Vector2(34, 66); sv.add_theme_constant_override("separation", 0); page.add_child(sv)
+	for bus in [["Music", "Музыка"], ["SFX", "Звуки"], ["Voice", "Голоса"]]:
+		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 4); sv.add_child(row)
+		var lb := _lbl("", 7, Color("21263f"), UI.font_mono); lb.custom_minimum_size = Vector2(110, 0); row.add_child(lb)
+		var upd := func(): lb.text = "%s: %d%%" % [bus[1], int(round(AudioMan.vols[bus[0]] * 100))]
+		upd.call()
+		var bname: String = bus[0]
+		var dn := func():
+			AudioMan.set_vol(bname, AudioMan.vols[bname] - 0.1)
+			upd.call()
+		var upf := func():
+			AudioMan.set_vol(bname, AudioMan.vols[bname] + 0.1)
+			upd.call()
+		row.add_child(_btn_flat("[−]", dn, ink, hov, 7, UI.font_mono))
+		row.add_child(_btn_flat("[+]", upf, ink, hov, 7, UI.font_mono))
+	var fs_row := HBoxContainer.new(); sv.add_child(fs_row)
+	var fs_lbl := _lbl("", 7, Color("21263f"), UI.font_mono); fs_lbl.custom_minimum_size = Vector2(110, 0); fs_row.add_child(fs_lbl)
+	var fs_upd := func(): fs_lbl.text = "Экран: " + ("полный" if root.get_window().mode == Window.MODE_FULLSCREEN else "окно")
+	var fs_toggle := func():
+		var w := root.get_window()
+		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		AudioMan.fullscreen = w.mode == Window.MODE_FULLSCREEN
+		AudioMan.save_settings()
+		fs_upd.call()
+	fs_row.add_child(_btn_flat("[сменить]", fs_toggle, ink, hov, 7, UI.font_mono))
+	fs_upd.call_deferred()
+	var help := "WASD — ходить   Shift — красться   E — действие\nT — ждать (×12)   Tab — доска   M — карта   F11 — экран\n" + Game.day_str()
+	var hl := _lbl(help, 6, Color("3e3d4c"), UI.font_mono); hl.position = Vector2(34, 150); page.add_child(hl)
 	return root
 
 # ------------------------------------------------------------------ магнитола / билет

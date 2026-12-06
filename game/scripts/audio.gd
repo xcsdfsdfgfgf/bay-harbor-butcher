@@ -18,16 +18,63 @@ var music_db := -9.0
 var voice_on := true
 var voice_files := {}
 
+var vols := {"Music": 0.8, "SFX": 0.9, "Voice": 1.0}
+var fullscreen := false
+const SETTINGS := "user://settings.cfg"
+
+func _setup_buses() -> void:
+	for n in ["Music", "SFX", "Voice"]:
+		if AudioServer.get_bus_index(n) == -1:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, n)
+			AudioServer.set_bus_send(i, "Master")
+
+func set_vol(bus: String, v: float) -> void:
+	v = clampf(v, 0.0, 1.0)
+	vols[bus] = v
+	var i := AudioServer.get_bus_index(bus)
+	if i >= 0:
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
+		AudioServer.set_bus_mute(i, v <= 0.001)
+	save_settings()
+
+func save_settings() -> void:
+	var c := ConfigFile.new()
+	for k in vols: c.set_value("audio", k, vols[k])
+	c.set_value("video", "fullscreen", fullscreen)
+	c.set_value("audio", "voice_on", voice_on)
+	c.save(SETTINGS)
+
+func load_settings() -> void:
+	var c := ConfigFile.new()
+	if c.load(SETTINGS) != OK: return
+	for k in vols: vols[k] = float(c.get_value("audio", k, vols[k]))
+	fullscreen = bool(c.get_value("video", "fullscreen", false))
+	voice_on = bool(c.get_value("audio", "voice_on", true))
+
+func apply_settings() -> void:
+	for k in vols:
+		var i := AudioServer.get_bus_index(k)
+		if i >= 0:
+			AudioServer.set_bus_volume_db(i, linear_to_db(maxf(vols[k], 0.0001)))
+			AudioServer.set_bus_mute(i, vols[k] <= 0.001)
+	if fullscreen and not OS.has_feature("headless") and DisplayServer.get_name() != "headless":
+		get_window().mode = Window.MODE_FULLSCREEN
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	a = AudioStreamPlayer.new(); add_child(a)
-	b = AudioStreamPlayer.new(); add_child(b)
-	amb = AudioStreamPlayer.new(); add_child(amb); amb.volume_db = -14.0
-	voice_p = AudioStreamPlayer.new(); add_child(voice_p); voice_p.volume_db = 2.0
+	_setup_buses()
+	load_settings()
+	a = AudioStreamPlayer.new(); add_child(a); a.bus = "Music"
+	b = AudioStreamPlayer.new(); add_child(b); b.bus = "Music"
+	amb = AudioStreamPlayer.new(); add_child(amb); amb.volume_db = -14.0; amb.bus = "SFX"
+	voice_p = AudioStreamPlayer.new(); add_child(voice_p); voice_p.volume_db = 2.0; voice_p.bus = "Voice"
 	a.finished.connect(_next_track)
 	b.finished.connect(_next_track)
 	for i in 10:
-		var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
+		var p := AudioStreamPlayer.new(); add_child(p); p.bus = "SFX"; pool.append(p)
+	apply_settings.call_deferred()
 	if not _load_manifest():
 		_scan_music()
 		_scan_voice()
