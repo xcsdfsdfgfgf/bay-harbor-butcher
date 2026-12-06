@@ -155,3 +155,4 @@ static func apply_fx(fx: Dictionary) -> void:
 	if fx.has("trace"): Game.add_trace(fx.trace, 1)
 	if fx.has("learn"): Game.learn_schedule(fx.learn)
 	if fx.has("mono"): Game.mono(fx.mono)
+	if fx.has("time"): Game.advance(int(fx.time))

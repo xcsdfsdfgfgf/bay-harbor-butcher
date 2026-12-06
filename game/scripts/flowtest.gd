@@ -738,5 +738,29 @@ func run() -> void:
 	main.pop_overlay(top())
 	await wait(0.1)
 	Game.flags = saved_flags; Game.day = saved_day
+	# --- утренние звонки v1.45
+	var fl_save: Dictionary = Game.flags.duplicate()
+	var d_save := Game.day
+	var m_save := Game.minute
+	var s_save := Game.suspicion
+	Game.day = 4; Game.minute = 7 * 60 + 31
+	Game.clear_flag("call_d4"); Game.clear_flag("ray_dead")
+	main.morning_call()
+	await wait(1.3)
+	var cd = top()
+	check(cd != null and cd.get("nodes") != null, "звонок Лагуэрты в четверг")
+	if cd and cd.get("nodes") != null:
+		cd._advance()
+		await wait(0.1)
+		cd.chars = 9999
+		await wait(0.1)
+		cd._pick(cd.shown[1])
+		await wait(0.1)
+		if is_instance_valid(cd) and cd.get("nodes") != null: cd._end()
+	await wait(0.2)
+	Game.minute = 19 * 60
+	check(Game.has("doakes_busy_d4") and not Game.doakes_active(), "Доакс занят выездом — хвоста вечером нет")
+	Game.flags = fl_save; Game.day = d_save; Game.minute = m_save; Game.suspicion = s_save
+	Game.traces = Game.traces.filter(func(t): return not str(t.text).begins_with("Декстер сплавил"))
 	print("FLOWTEST DONE fails=", fails)
 	get_tree().quit()

@@ -389,6 +389,16 @@ func do_sleep() -> void:
 	pop_overlay(cal)
 	await _fade_to(0.0, 0.1)
 	if prev_day == Game.day: pass
+	morning_call()
+
+func morning_call() -> void:
+	## утренний звонок со своим выбором (Вт — Рита, Чт — Лагуэрта, Пт — Деб); раз в день
+	var id := "call_d%d" % Game.day
+	if not Data.DIALOGS.has(id) or Game.has(id) or Game.has("ray_dead") or Game.ending_fired: return
+	Game.set_flag(id)
+	AudioMan.sfx("phone", -6)
+	await get_tree().create_timer(0.9).timeout
+	open_dialog(id, func(): pass)
 
 # ================================================================ Рэй: тревога, захват, ритуал, лодка
 func ray_alarm() -> void:
