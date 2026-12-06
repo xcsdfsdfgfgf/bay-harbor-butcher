@@ -387,6 +387,41 @@ func start_drug() -> void:
 			if str(res.get("seen_by", "")) == "Рэй": Game.set_flag("ray_wary")
 		)
 
+var enc_t := 0.0
+func _encounter_check(delta: float) -> void:
+	## случайная ночная встреча: раз за ночь, когда идёшь по городу
+	if map_id != "city" or hold_id != "" or not active: return
+	var m := Game.minute
+	if not (m >= 21 * 60 or m < 4 * 60): return
+	var night_key := "enc_d%d" % (Game.day if m >= 12 * 60 else Game.day - 1)
+	if Game.has(night_key) or npcs.has("doakes_tail"): return
+	if player.velocity.length() < 5: return
+	enc_t += delta
+	if enc_t < 25.0: return
+	if randf() > 0.004: return
+	var pool: Array = []
+	for k in ["mugger", "tourist", "masuka", "jorge", "dog"]:
+		if not Game.has("enc_" + k): pool.append(k)
+	if pool.is_empty(): return
+	if Game.has("ray_dead"): pool.erase("jorge")
+	if pool.is_empty(): return
+	enc_t = 0.0
+	start_encounter(pool[randi() % pool.size()], night_key)
+
+func start_encounter(kind: String, night_key := "") -> void:
+	if night_key != "": Game.set_flag(night_key)
+	Game.set_flag("enc_" + kind)
+	main.open_mg("encounter", {"kind": kind}, func(res: Dictionary):
+		if res.has("time"): Game.advance(int(res.time))
+		if res.has("mask"): Game.add_mask(float(res.mask), "")
+		if res.has("urge"): Game.add_urge(float(res.urge))
+		if res.has("susp"): Game.add_suspicion(float(res.susp), "")
+		if res.has("trace"): Game.add_trace(str(res.trace), 1)
+		if res.has("flag"): Game.set_flag(str(res.flag))
+		if res.has("learn"): Game.learn_schedule(str(res.learn))
+		if res.has("mono"): Game.mono(str(res.mono), true)
+		)
+
 func step_sound() -> String:
 	## звук шагов по поверхности
 	match map_id:
@@ -588,6 +623,7 @@ func _process(delta: float) -> void:
 			if player.position.x > 1250 and player.position.y > 690: Game.mono("marina_first")
 	_passenger_tick(delta)
 	_patrol_stop_check()
+	_encounter_check(delta)
 	_ray_logic(delta)
 	_bar_logic(delta)
 	_squatter_logic()

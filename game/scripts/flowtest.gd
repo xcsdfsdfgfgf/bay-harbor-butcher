@@ -587,6 +587,18 @@ func run() -> void:
 	AudioMan.load_settings()
 	check(absf(AudioMan.vols.Music - 0.3) < 0.01, "настройки: сохраняются")
 	AudioMan.set_vol("Music", v0)
+	# --- ночные встречи
+	Game.new_game(1)
+	await goto("city", "apt", 2, 23 * 60)
+	for kd in ["mugger", "tourist", "masuka", "jorge", "dog"]:
+		main.world.start_encounter(kd)
+		await wait(0.1)
+		var en = top()
+		check(en != null and en.get("kind") == kd, "встреча: " + kd)
+		if en and en.get("kind") == kd:
+			en.pick(0); en._emit()
+		await wait(0.1)
+	check(Game.schedule_known.has("boat"), "встреча: Хорхе выдал про лодку")
 	# --- драка: логика
 	var f = load("res://scripts/mg_struggle.gd").new()
 	main.overlay.add_child(f)
