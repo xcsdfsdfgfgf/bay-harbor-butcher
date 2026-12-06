@@ -557,6 +557,43 @@ def gen_city():
         cv.ellipse(ux - 9, uy - 5, 18, 10, P[c]); cv.ellipse(ux - 5, uy - 3, 10, 6, shade(P[c], 1.15)); cv.px(ux, uy, P["dark"])
         cv.rect(ux + 4, uy + 6, 10, 4, P["cream"])
 
+    # --- v1.53: жизнь пляжа и марины (только декор, без коллизий)
+    RB = random.Random(153)
+    # кнехты и спасательные круги вдоль мостков
+    for (dx, dy, dw, dh) in docks:
+        for yy in range(dy + 14, dy + dh - 6, 40):
+            for sx in (dx - 3, dx + dw + 1):
+                cv.rect(sx, yy, 3, 3, P["dark"]); cv.px(sx + 1, yy, P["grey"])
+        cv.ellipse(dx + dw + 2, dy + 2, 8, 8, P["rust"]); cv.ellipse(dx + dw + 4, dy + 4, 4, 4, P["navy"])
+        cv.px(dx + dw + 5, dy + 2, P["white"]); cv.px(dx + dw + 5, dy + 8, P["white"])
+        # канат, свёрнутый бухтой
+        cv.ellipse(dx + 2, dy + dh - 30, 9, 7, shade(P["tan"], 0.85)); cv.ellipse(dx + 4, dy + dh - 28, 5, 3, P["brown"])
+    # ящики, бочки с топливом, сети на пирсе
+    for (bx, by) in [(1262, 707), (1352, 709), (1452, 706), (1560, 708)]:
+        cv.rect(bx, by, 10, 9, P["brown"]); cv.frame(bx, by, 10, 9, P["dbrown"]); cv.hline(bx + 1, by + 4, 8, P["dbrown"])
+    for (bx, by) in [(1276, 709), (1572, 712)]:
+        cv.ellipse(bx, by, 8, 8, P["blue"]); cv.ellipse(bx + 2, by + 2, 4, 4, shade(P["blue"], 0.7))
+    for i in range(14):
+        cv.px(1470 + RB.randrange(0, 16), 709 + RB.randrange(0, 10), P["dgreen"])
+    # пляж: полотенца, замок из песка, мяч, сумка-холодильник, ракушки, следы
+    for (tx, ty, c) in [(260, 752, "teal"), (520, 772, "pink"), (820, 748, "yellow"), (1040, 778, "blue")]:
+        cv.rect(tx, ty, 16, 7, P[c])
+        for k in range(0, 16, 4): cv.vline(tx + k, ty, 7, shade(P[c], 1.2))
+    for (cx, cy) in [(340, 786), (1160, 784)]:
+        cv.rect(cx, cy, 8, 5, shade(P["tan"], 0.85)); cv.rect(cx + 2, cy - 3, 4, 3, shade(P["tan"], 0.8)); cv.px(cx + 3, cy - 4, P["rust"])
+    cv.ellipse(700, 785, 6, 6, P["white"]); cv.px(702, 786, P["rust"]); cv.px(703, 788, P["blue"])
+    cv.rect(920, 770, 9, 6, P["blue"]); cv.rect(920, 770, 9, 2, P["white"])
+    for _ in range(60):
+        cv.px(RB.randrange(10, 1240), RB.randrange(790, 799), RB.choice([P["cream"], P["white"], P["pink"]]))
+    for k in range(12):   # цепочка следов к воде
+        fx, fy = 470 + k * 3 + (2 if k % 2 else 0), 712 + k * 7
+        cv.px(fx, fy, shade(P["tan"], 0.8)); cv.px(fx, fy + 1, shade(P["tan"], 0.8))
+    # водоросли и коряги у кромки
+    for _ in range(18):
+        sx = RB.randrange(10, 1230)
+        cv.rect(sx, 796 + RB.randrange(0, 3), RB.randrange(3, 8), 1, P["dgreen"])
+    for sx in (150, 640, 1010):
+        cv.rect(sx, 794, 14, 2, P["dbrown"]); cv.px(sx + 4, 793, P["dbrown"])
 
     # --- плотность: доп. дома
     grass(cv, 48, 48, 150, 110, "olive")
